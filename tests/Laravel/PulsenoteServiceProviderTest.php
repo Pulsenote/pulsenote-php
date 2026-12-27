@@ -13,6 +13,7 @@ use Illuminate\Contracts\Events\Dispatcher as EventsDispatcher;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Events\Dispatcher as Events;
 use Illuminate\Notifications\ChannelManager;
+use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Notifications\Notification;
 use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Support\Testing\Fakes\BusFake;
@@ -24,6 +25,7 @@ use Pulsenote\Laravel\PulsenoteChatChannel;
 use Pulsenote\Laravel\PulsenoteChatMessage;
 use Pulsenote\Laravel\PulsenoteMessage;
 use Pulsenote\Laravel\PulsenoteServiceProvider;
+use Pulsenote\Model\SendEmailResponse;
 use Pulsenote\Pulsenote;
 use Pulsenote\Tests\Support\FakeApplication;
 use Pulsenote\Tests\Support\MockHttpClient;
@@ -213,6 +215,56 @@ final class PulsenoteServiceProviderTest extends TestCase
         );
         self::assertSame('customer@example.com', json_decode((string) $http->requests[0]->getBody(), true)['to']);
         self::assertSame('sales-teams', json_decode((string) $http->requests[1]->getBody(), true)['to']);
+    }
+
+    /**
+     * The README's "cancel a scheduled notification" recipe: the channel's return value
+     * reaches Laravel's NotificationSent event as `$event->response`, so a listener can
+     * keep the id and cancel it later.
+     */
+    public function testTheScheduledResponseReachesTheNotificationSentEventAndCanBeCancelled(): void
+    {
+        [$app, $http] = $this->bootForNotifications(['api_key' => 'pk_test_abc']);
+        $http->push(202, [
+            'id' => 'n-1',
+            'status' => 'SCHEDULED',
+            'from' => 'noreply@acme.com',
+            'scheduledAt' => '2026-12-24T08:00:00.000Z',
+        ]);
+        $http->push(200, ['id' => 'n-1', 'status' => 'CANCELED']);
+
+        $events = $app->make(EventsDispatcher::class);
+        $ids = [];
+        $events->listen(NotificationSent::class, static function (NotificationSent $event) use (&$ids): void {
+            if ($event->channel === 'pulsenote' && $event->response instanceof SendEmailResponse) {
+                $ids[] = $event->response->id;
+            }
+        });
+
+        $notification = new class () extends Notification {
+            /**
+             * @return list<string>
+             */
+            public function via(mixed $notifiable): array
+            {
+                return ['pulsenote'];
+            }
+
+            public function toPulsenote(mixed $notifiable): PulsenoteMessage
+            {
+                return PulsenoteMessage::make()->template('trial-ending')->sendAt('2026-12-24T09:00:00+01:00');
+            }
+        };
+
+        $app->make(ChannelManager::class)->sendNow(new OrderCustomer(), $notification);
+
+        self::assertSame(['n-1'], $ids);
+        self::assertSame('2026-12-24T09:00:00+01:00', json_decode((string) $http->requests[0]->getBody(), true)['sendAt']);
+
+        $app->make(Pulsenote::class)->notifications->cancel($ids[0]);
+
+        self::assertSame('POST', $http->lastRequest()->getMethod());
+        self::assertSame('/api/v1/notifications/n-1/cancel', $http->lastRequest()->getUri()->getPath());
     }
 
     public function testQueuedTheTwoChannelsAreSeparateJobsSoAChatRetryNeverResendsTheEmail(): void
