@@ -56,6 +56,45 @@ final class Payload
     /**
      * @param array<string,mixed> $data
      */
+    public static function intOrNull(array $data, string $key): ?int
+    {
+        $value = $data[$key] ?? null;
+
+        return $value === null ? null : self::int($data, $key);
+    }
+
+    /**
+     * A number that may carry a fraction (percentages, means).
+     *
+     * @param array<string,mixed> $data
+     */
+    public static function floatOrNull(array $data, string $key): ?float
+    {
+        $value = $data[$key] ?? null;
+
+        return is_int($value) || is_float($value) ? (float) $value : null;
+    }
+
+    /**
+     * A list of strings, defaulting to an empty list when absent.
+     *
+     * @param array<string,mixed> $data
+     *
+     * @return list<string>
+     */
+    public static function stringList(array $data, string $key): array
+    {
+        $value = $data[$key] ?? null;
+        if (!is_array($value)) {
+            return [];
+        }
+
+        return array_values(array_filter($value, 'is_string'));
+    }
+
+    /**
+     * @param array<string,mixed> $data
+     */
     public static function bool(array $data, string $key): bool
     {
         $value = $data[$key] ?? null;

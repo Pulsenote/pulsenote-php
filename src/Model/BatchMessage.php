@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Pulsenote\Model;
 
+use Pulsenote\Enum\MessageStream;
 use Pulsenote\Resource\Notifications;
 
 /**
@@ -33,6 +34,8 @@ final class BatchMessage
      * @param list<string>|null        $bcc          Blind-carbon-copy recipients, hidden from the others.
      * @param list<string>|null        $replyTo      Where replies go, when that differs from `from`.
      * @param list<Attachment>|null    $attachments  Files to attach — see {@see Attachment::fromPath()}.
+     * @param MessageStream|null       $stream       Transactional (default) or broadcast.
+     * @param \DateTimeInterface|string|null $sendAt Send at this time instead of now — see {@see Notifications::send()}.
      */
     public function __construct(
         public readonly string $to,
@@ -50,6 +53,8 @@ final class BatchMessage
         public readonly ?array $bcc = null,
         public readonly ?array $replyTo = null,
         public readonly ?array $attachments = null,
+        public readonly ?MessageStream $stream = null,
+        public readonly \DateTimeInterface|string|null $sendAt = null,
     ) {
     }
 
@@ -79,6 +84,8 @@ final class BatchMessage
             'templateSlug' => $this->templateSlug,
             'locale' => $this->locale,
             'templateData' => $this->templateData,
+            'stream' => $this->stream?->value,
+            'sendAt' => Notifications::sendAtToPayload($this->sendAt),
         ], static fn (mixed $v): bool => $v !== null);
     }
 }

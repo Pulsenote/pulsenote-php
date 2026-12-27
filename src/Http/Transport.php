@@ -8,6 +8,7 @@ use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\StreamFactoryInterface;
+use Pulsenote\Clear;
 use Pulsenote\Exception\ApiException;
 use Pulsenote\Exception\TransportException;
 
@@ -138,7 +139,7 @@ final class Transport
         }
 
         if ($body !== null) {
-            $encoded = json_encode(self::withoutNulls($body), \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES);
+            $encoded = json_encode(self::withExplicitNulls(self::withoutNulls($body)), \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES);
             $request = $request
                 ->withHeader('Content-Type', 'application/json')
                 ->withBody($this->streamFactory->createStream($encoded));
@@ -193,6 +194,19 @@ final class Transport
         }
 
         return $url;
+    }
+
+    /**
+     * Turn {@see Clear::Value} into a JSON null — the one way to send a null on
+     * purpose, since a plain null means "not given" and is dropped.
+     *
+     * @param array<string,mixed> $values
+     *
+     * @return array<string,mixed>
+     */
+    private static function withExplicitNulls(array $values): array
+    {
+        return array_map(static fn (mixed $v): mixed => $v === Clear::Value ? null : $v, $values);
     }
 
     /**

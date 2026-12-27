@@ -36,8 +36,10 @@ final class Notification
         public readonly ?\DateTimeImmutable $deliveredAt = null,
         /** When the send failed. */
         public readonly ?\DateTimeImmutable $failedAt = null,
-        /** Reason for failure, if failed or bounced. */
+        /** Reason for failure, if failed or bounced; for a scheduled message cancelled by Pulsenote, why. */
         public readonly ?string $failureReason = null,
+        /** For a message sent with `sendAt`: the time it was scheduled for (kept after it went out). */
+        public readonly ?\DateTimeImmutable $scheduledAt = null,
     ) {
     }
 
@@ -64,6 +66,7 @@ final class Notification
             deliveredAt: Payload::dateTimeOrNull($data, 'deliveredAt'),
             failedAt: Payload::dateTimeOrNull($data, 'failedAt'),
             failureReason: Payload::stringOrNull($data, 'failureReason'),
+            scheduledAt: Payload::dateTimeOrNull($data, 'scheduledAt'),
         );
     }
 }
