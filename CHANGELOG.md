@@ -4,6 +4,13 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0](https://github.com/Pulsenote/pulsenote-php/compare/1.7.0...1.8.0) (2026-12-27)
+
+
+### Features
+
+* Pulsecheck monitoring and scheduled sending ([#26](https://github.com/Pulsenote/pulsenote-php/issues/26)) ([f3411e1](https://github.com/Pulsenote/pulsenote-php/commit/f3411e19f48b24555f19db3477433f55c65761de))
+
 ## [1.7.0](https://github.com/Pulsenote/pulsenote-php/compare/1.6.0...1.7.0) (2026-11-09)
 
 
