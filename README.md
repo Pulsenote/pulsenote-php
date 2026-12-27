@@ -113,6 +113,28 @@ per-message outcomes and also gives you `queuedIds()`, `rejections()`, and
 > Exceptions are reserved for whole-request failures: bad key, quota exhausted, or a
 > batch that is empty or over `Notifications::MAX_BATCH`.
 
+### Scheduled sending
+
+Pass `sendAt` — a `DateTimeInterface`, or an ISO 8601 string with an offset — to
+send later, at most 30 days ahead. Every check (allowance, sender domain, template)
+runs when you call `send()`; the result comes back `SCHEDULED`:
+
+```php
+$res = $pulsenote->notifications->send(
+    to: 'greg@example.com',
+    templateSlug: 'trial-ending',
+    sendAt: new DateTimeImmutable('2026-12-24 09:00', new DateTimeZone('Europe/Warsaw')),
+);
+// $res->status === NotificationStatus::Scheduled, $res->scheduledAt is when it goes out
+
+$pulsenote->notifications->reschedule($res->id, '2026-12-27T09:00:00+01:00');
+$pulsenote->notifications->cancel($res->id); // never sent; the allowance is given back
+```
+
+`BatchMessage` takes `sendAt` too, per message. It cannot be combined with
+attachments. A time a few seconds away, or up to an hour in the past, sends now.
+`reschedule()` and `cancel()` throw `ConflictException` once the message has gone out.
+
 ### Paginating
 
 `list()` returns one page and is directly iterable; `all()` walks every page lazily.
@@ -188,6 +210,104 @@ Every other type takes the `url` its platform gives you (Teams: a Workflows
 webhook). A `Webhook` destination returns `signingSecret` once; each request to
 your endpoint carries `X-Pulsenote-Signature: sha256=<hex HMAC of the raw body>`.
 `destinations->list()`, `test($id)` and `delete($id)` do what they say.
+
+### Pulsecheck — uptime and cron monitoring
+
+`$pulsenote->monitors`, `alertChannels`, `escalationPolicies` and `statusPages` drive
+[Pulsecheck](https://pulsenote.eu/#pulsecheck) with the same API key. An **HTTP**
+monitor checks a URL (status code and certificate expiry) from Amsterdam; a
+**heartbeat** monitor waits for your job to call its `pingUrl` and alerts when a run
+is missed.
+
+#### Heartbeat for a cron job
+
+Create the monitor once:
+
+```php
+use Pulsenote\Enum\MonitorType;
+
+$monitor = $pulsenote->monitors->create(
+    type: MonitorType::Heartbeat,
+    name: 'Nightly backup',
+    intervalSeconds: 86400, // runs daily
+    graceSeconds: 1800,     // may be 30 minutes late before it counts as missed
+);
+
+echo $monitor->pingUrl; // https://api.pulsenote.eu/ping/…
+```
+
+Then ping it at the end of every run. The ping URL needs no API key, so the job does
+not need the SDK:
+
+```cron
+0 3 * * *  /usr/local/bin/backup.sh && curl -fsS -m 10 --retry 3 "$BACKUP_PING_URL" > /dev/null
+```
+
+or, from a PHP job (a Laravel scheduled command, say):
+
+```php
+$pingUrl = getenv('BACKUP_PING_URL');
+
+try {
+    runBackup();
+    file_get_contents($pingUrl);            // success: the run is accounted for
+} catch (Throwable $e) {
+    @file_get_contents($pingUrl . '/fail'); // opens an incident at once
+    throw $e;
+}
+```
+
+`$pulsenote->monitors->rotateToken($id)` issues a new ping URL and retires the old one.
+
+#### HTTP monitors, alerts and status pages
+
+```php
+use Pulsenote\Enum\AlertChannelType;
+use Pulsenote\Model\EscalationStep;
+use Pulsenote\Model\StatusPageMonitorInput;
+
+$site = $pulsenote->monitors->create(url: 'https://acme.com');
+
+$slack = $pulsenote->alertChannels->create(AlertChannelType::Slack, webhookUrl: getenv('SLACK_WEBHOOK_URL'));
+
+$pulsenote->escalationPolicies->create(
+    name: 'On call',
+    steps: [
+        new EscalationStep(afterMinutes: 0, alertChannelIds: [$slack->id]),
+        new EscalationStep(afterMinutes: 15, notifyOwnersAndAdmins: true),
+    ],
+    isDefault: true,
+);
+
+$page = $pulsenote->statusPages->create(
+    title: 'Acme status',
+    slug: 'acme',
+    isPublished: true,
+    monitors: [new StatusPageMonitorInput($site->id, 'Website')], // or just $site->id
+);
+echo $page->publicUrl; // https://pulsenote.eu/status/acme
+```
+
+| Resource | Methods |
+|---|---|
+| `monitors` | `list()`, `create()`, `get($id)`, `update($id, …)`, `delete($id)`, `pause($id)`, `resume($id)`, `checks($id, limit:)`, `incidents($id)`, `rotateToken($id)` |
+| `alertChannels` | `list()`, `create()`, `get($id)`, `delete($id)`, `test($id)` |
+| `escalationPolicies` | `list()`, `create()`, `get($id)`, `update($id, …)`, `delete($id)` |
+| `statusPages` | `list()`, `create()`, `get($id)`, `update($id, …)`, `delete($id)`, `setMonitors($id, $monitors)`, `attachMonitor($id, $monitorId)`, `detachMonitor($id, $monitorId)` |
+
+In `update()` an argument you leave out stays as it is. To set a field to null on
+purpose, pass `Pulsenote\Clear::Value`:
+
+```php
+use Pulsenote\Clear;
+
+$pulsenote->monitors->update($id, expectedStatus: Clear::Value);              // any 2xx again
+$pulsenote->monitors->update($id, escalationPolicyId: Clear::Value);          // back to the account default
+$pulsenote->escalationPolicies->update($id, repeatLastStepMinutes: Clear::Value); // last step once
+$pulsenote->statusPages->update($id, description: Clear::Value);
+```
+
+Plan limits (monitors, status pages) answer 403, thrown as `AuthenticationException`.
 
 ## Laravel
 
@@ -443,7 +563,8 @@ lands half-applied.
 ## Scope
 
 v1 covers the **data plane** — the endpoints authenticated with your `X-API-Key`
-(notifications, templates, domains, suppressions, destinations). Account-management endpoints (team, billing,
+(notifications, templates, domains, suppressions, destinations, and the Pulsecheck
+monitors, alert channels, escalation policies and status pages). Account-management endpoints (team, billing,
 auth), which use JWT auth, are intentionally out of scope, matching
 [`pulsenote-node`](https://github.com/Pulsenote/pulsenote-node).
 

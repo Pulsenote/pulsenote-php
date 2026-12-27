@@ -22,13 +22,19 @@ enum NotificationStatus: string
      */
     case Sandbox = 'SANDBOX';
 
+    /** Sent with a future `sendAt` and waiting for it. */
+    case Scheduled = 'SCHEDULED';
+
+    /** A scheduled message cancelled before it went out. */
+    case Canceled = 'CANCELED';
+
     /**
      * Whether the notification reached a state it will not move out of.
      */
     public function isTerminal(): bool
     {
         return match ($this) {
-            self::Delivered, self::Failed, self::Bounced, self::Sandbox => true,
+            self::Delivered, self::Failed, self::Bounced, self::Sandbox, self::Canceled => true,
             default => false,
         };
     }

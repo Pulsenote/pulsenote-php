@@ -11,9 +11,11 @@ use Pulsenote\Internal\Operation;
 use Pulsenote\Model\Attachment;
 use Pulsenote\Model\BatchMessage;
 use Pulsenote\Model\BatchSendResult;
+use Pulsenote\Model\CancelNotificationResponse;
 use Pulsenote\Model\Notification;
 use Pulsenote\Model\NotificationList;
 use Pulsenote\Model\NotificationStats;
+use Pulsenote\Model\RescheduleNotificationResponse;
 use Pulsenote\Model\SendEmailResponse;
 
 /**
@@ -62,6 +64,12 @@ final class Notifications extends Resource
      * @param list<string>|null        $bcc          Blind-carbon-copy recipients, hidden from the others.
      * @param list<string>|null        $replyTo      Where replies go, when that differs from `from`. These need no verified domain.
      * @param list<Attachment>|null    $attachments  Files to attach — see {@see Attachment::fromPath()}.
+     * @param MessageStream|null       $stream       Transactional (default) or broadcast. Isolates reputation and suppression.
+     * @param \DateTimeInterface|string|null $sendAt Send at this time instead of now, at most 30 days ahead: a
+     *                                               `DateTimeInterface`, or an ISO 8601 string with an offset
+     *                                               (`2026-12-24T09:00:00+01:00`). The result comes back `SCHEDULED`
+     *                                               with `scheduledAt`; every check runs now. Not available with
+     *                                               attachments. See {@see reschedule()} and {@see cancel()}.
      *
      * @throws \Pulsenote\Exception\ValidationException The payload was rejected (bad address, no body, unverified sender).
      * @throws \Pulsenote\Exception\RateLimitException  The tenant's send quota is exhausted.
@@ -85,6 +93,7 @@ final class Notifications extends Resource
         ?array $replyTo = null,
         ?array $attachments = null,
         ?MessageStream $stream = null,
+        \DateTimeInterface|string|null $sendAt = null,
     ): SendEmailResponse {
         return SendEmailResponse::fromArray($this->transport->requestObject(
             'POST',
@@ -104,7 +113,57 @@ final class Notifications extends Resource
                 'locale' => $locale,
                 'templateData' => $templateData,
                 'stream' => $stream?->value,
+                'sendAt' => self::sendAtToPayload($sendAt),
             ],
+        ));
+    }
+
+    /**
+     * A `DateTimeInterface` as ISO 8601 with its offset; a string as given.
+     *
+     * @internal
+     */
+    public static function sendAtToPayload(\DateTimeInterface|string|null $sendAt): ?string
+    {
+        return $sendAt instanceof \DateTimeInterface ? $sendAt->format(\DateTimeInterface::ATOM) : $sendAt;
+    }
+
+    /**
+     * Move a message sent with `sendAt` to another time, while it is still
+     * scheduled. A time already reached sends it now.
+     *
+     * ```php
+     * $pulsenote->notifications->reschedule($id, new DateTimeImmutable('2026-12-24 09:00', new DateTimeZone('Europe/Warsaw')));
+     * ```
+     *
+     * @param \DateTimeInterface|string $sendAt The new time, under the same rules as on send.
+     *
+     * @throws \Pulsenote\Exception\ConflictException The message has already gone out, or was never scheduled.
+     * @throws \Pulsenote\Exception\NotFoundException No such notification for this tenant.
+     */
+    #[Operation('rescheduleNotification', 'PATCH', '/api/v1/notifications/{id}')]
+    public function reschedule(string $id, \DateTimeInterface|string $sendAt): RescheduleNotificationResponse
+    {
+        return RescheduleNotificationResponse::fromArray($this->transport->requestObject(
+            'PATCH',
+            $this->path('/api/v1/notifications/{id}', ['id' => $id]),
+            body: ['sendAt' => self::sendAtToPayload($sendAt)],
+        ));
+    }
+
+    /**
+     * Cancel a message sent with `sendAt` before it goes out. It is never sent,
+     * and its recipients go back to the plan allowance.
+     *
+     * @throws \Pulsenote\Exception\ConflictException The message has already gone out, or was never scheduled.
+     * @throws \Pulsenote\Exception\NotFoundException No such notification for this tenant.
+     */
+    #[Operation('cancelNotification', 'POST', '/api/v1/notifications/{id}/cancel')]
+    public function cancel(string $id): CancelNotificationResponse
+    {
+        return CancelNotificationResponse::fromArray($this->transport->requestObject(
+            'POST',
+            $this->path('/api/v1/notifications/{id}/cancel', ['id' => $id]),
         ));
     }
 

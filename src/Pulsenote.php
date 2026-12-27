@@ -11,9 +11,13 @@ use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use Pulsenote\Exception\ConfigurationException;
 use Pulsenote\Http\Transport;
+use Pulsenote\Resource\AlertChannels;
 use Pulsenote\Resource\Destinations;
 use Pulsenote\Resource\Domains;
+use Pulsenote\Resource\EscalationPolicies;
 use Pulsenote\Resource\Messages;
+use Pulsenote\Resource\Monitors;
+use Pulsenote\Resource\StatusPages;
 use Pulsenote\Resource\Suppressions;
 use Pulsenote\Resource\Notifications;
 use Pulsenote\Resource\Templates;
@@ -34,7 +38,8 @@ use Pulsenote\Resource\Templates;
  * ```
  *
  * Covers the **data plane** — the endpoints authenticated with an `X-API-Key`
- * (notifications, templates, domains). Account management (team, billing, auth) uses
+ * (notifications, templates, domains, suppressions, destinations, and the Pulsecheck
+ * monitors, alert channels, escalation policies and status pages). Account management (team, billing, auth) uses
  * JWT auth and is deliberately out of scope, matching the Node SDK.
  *
  * The HTTP client is any PSR-18 implementation. Leave it unset and one is
@@ -65,6 +70,18 @@ final class Pulsenote
 
     /** Messages to a destination, addressed by name. */
     public readonly Messages $messages;
+
+    /** Pulsecheck: HTTP and heartbeat monitors, their checks and incidents. */
+    public readonly Monitors $monitors;
+
+    /** Pulsecheck: Slack and extra e-mail recipients for alerts. */
+    public readonly AlertChannels $alertChannels;
+
+    /** Pulsecheck: who is alerted, and when, until someone acknowledges. */
+    public readonly EscalationPolicies $escalationPolicies;
+
+    /** Pulsecheck: public status pages built from your monitors. */
+    public readonly StatusPages $statusPages;
 
     /**
      * @param string                        $apiKey         Tenant API key (`pk_live_…` / `pk_test_…`), sent as `X-API-Key`.
@@ -103,6 +120,10 @@ final class Pulsenote
         $this->suppressions = new Suppressions($transport);
         $this->destinations = new Destinations($transport);
         $this->messages = new Messages($transport);
+        $this->monitors = new Monitors($transport);
+        $this->alertChannels = new AlertChannels($transport);
+        $this->escalationPolicies = new EscalationPolicies($transport);
+        $this->statusPages = new StatusPages($transport);
     }
 
     /**

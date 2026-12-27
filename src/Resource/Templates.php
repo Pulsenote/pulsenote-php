@@ -172,6 +172,8 @@ final class Templates extends Resource
      * @param list<ExportedTemplate|array<string,mixed>> $templates Templates to load.
      * @param ImportConflictPolicy|null                  $onConflict Defaults to skip.
      * @param int|null                                   $version    Format version of the file. Defaults to the current one.
+     * @param \DateTimeInterface|string|null             $exportedAt When the file was exported. The API ignores it; it is
+     *                                                               accepted so a whole export file can be passed back unchanged.
      *
      * @throws \Pulsenote\Exception\AuthenticationException The import would exceed the plan's template limit (403).
      * @throws \Pulsenote\Exception\ValidationException Malformed file, or a version this API cannot read.
@@ -181,12 +183,16 @@ final class Templates extends Resource
         array $templates,
         ?ImportConflictPolicy $onConflict = null,
         ?int $version = null,
+        \DateTimeInterface|string|null $exportedAt = null,
     ): TemplateImportResult {
         return TemplateImportResult::fromArray($this->transport->requestObject(
             'POST',
             '/api/v1/templates/import',
             body: [
                 'version' => $version,
+                'exportedAt' => $exportedAt instanceof \DateTimeInterface
+                    ? $exportedAt->format(\DateTimeInterface::ATOM)
+                    : $exportedAt,
                 'templates' => array_map(
                     static fn (ExportedTemplate|array $t): array => $t instanceof ExportedTemplate
                         ? $t->jsonSerialize()

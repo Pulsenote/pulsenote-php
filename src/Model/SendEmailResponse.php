@@ -20,7 +20,7 @@ final class SendEmailResponse
     public function __construct(
         /** ID of the queued notification. */
         public readonly string $id,
-        /** Status at time of acceptance: `QUEUED` for a live send, `SANDBOX` otherwise. */
+        /** Status at time of acceptance: `QUEUED` for a live send, `SCHEDULED` with a future `sendAt`, `SANDBOX` without a verified domain. */
         public readonly NotificationStatus $status,
         /** Resolved sender address the email will be sent from. */
         public readonly string $from,
@@ -32,6 +32,8 @@ final class SendEmailResponse
         public readonly bool $sandbox = false,
         /** Human-readable explanation, present in sandbox mode. */
         public readonly ?string $message = null,
+        /** Present when the message was scheduled: when it will be sent. */
+        public readonly ?\DateTimeImmutable $scheduledAt = null,
     ) {
     }
 
@@ -49,6 +51,7 @@ final class SendEmailResponse
             from: Payload::string($data, 'from'),
             sandbox: Payload::boolOrDefault($data, 'sandbox'),
             message: Payload::stringOrNull($data, 'message'),
+            scheduledAt: Payload::dateTimeOrNull($data, 'scheduledAt'),
         );
     }
 }

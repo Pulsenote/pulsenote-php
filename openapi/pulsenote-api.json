@@ -2,7 +2,7 @@
     "openapi": "3.0.0",
     "info": {
         "title": "Pulsenote API",
-        "description": "Send transactional emails, and messages to Slack, Teams, Discord, Google Chat or webhooks. Authenticate every request with your API key in the `X-API-Key` header. Find your key in the Pulsenote dashboard under Settings \u2192 API Keys.",
+        "description": "Send transactional emails, and messages to Slack, Teams, Discord, Google Chat or webhooks. Monitor your sites and cron jobs with Pulsecheck: HTTP and heartbeat monitors, alert channels, escalation policies and public status pages. Authenticate every request with your API key in the `X-API-Key` header. Find your key in the Pulsenote dashboard under Settings \u2192 API Keys.",
         "version": "1.0",
         "contact": {}
     },
@@ -201,7 +201,7 @@
         },
         "/api/v1/notifications/send": {
             "post": {
-                "description": "Queues an email for delivery. Returns immediately with the notification ID.\n\n**Sandbox:** if your account has no verified sending domain yet, the message is rendered and stored for preview but never delivered, and the response comes back with `status: \"SANDBOX\"` and `sandbox: true`. Everything else behaves identically \u2014 including the `from` address you pass \u2014 so verifying a domain in Settings is the only change needed to start sending for real. Sandbox is capped at 50 messages/month and does not consume your plan allowance.",
+                "description": "Queues an email for delivery. Returns immediately with the notification ID.\n\n**Sandbox:** if your account has no verified sending domain yet, the message is rendered and stored for preview but never delivered, and the response comes back with `status: \"SANDBOX\"` and `sandbox: true`. Everything else behaves identically \u2014 including the `from` address you pass \u2014 so verifying a domain under Domains in the dashboard is the only change needed to start sending for real. Sandbox is capped at 50 messages/month and does not consume your plan allowance.",
                 "operationId": "sendNotification",
                 "parameters": [],
                 "requestBody": {
@@ -327,16 +327,8 @@
                         "name": "status",
                         "required": false,
                         "in": "query",
+                        "description": "One status, or several separated by commas (e.g. `FAILED,BOUNCED`). Values: PENDING, QUEUED, SENT, DELIVERED, FAILED, BOUNCED, SANDBOX, SCHEDULED, CANCELED.",
                         "schema": {
-                            "enum": [
-                                "PENDING",
-                                "QUEUED",
-                                "SENT",
-                                "DELIVERED",
-                                "FAILED",
-                                "BOUNCED",
-                                "SANDBOX"
-                            ],
                             "type": "string"
                         }
                     },
@@ -345,6 +337,31 @@
                         "required": false,
                         "in": "query",
                         "description": "Match recipient or subject (case-insensitive).",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "channel",
+                        "required": false,
+                        "in": "query",
+                        "schema": {
+                            "enum": [
+                                "email",
+                                "slack",
+                                "teams",
+                                "discord",
+                                "google_chat",
+                                "webhook"
+                            ],
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "since",
+                        "required": false,
+                        "in": "query",
+                        "description": "Only messages created at or after this ISO 8601 time.",
                         "schema": {
                             "type": "string"
                         }
@@ -373,7 +390,101 @@
                 ]
             }
         },
+        "/api/v1/notifications/{id}/cancel": {
+            "post": {
+                "description": "Cancels a message sent with `sendAt` that has not gone out yet. It is never sent and gives its recipients back to the plan allowance. Answers 409 once the message has been released (or for a message that was never scheduled).",
+                "operationId": "cancelNotification",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Cancelled",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CancelNotificationResponseDto"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Notification not found"
+                    },
+                    "409": {
+                        "description": "The message is not scheduled"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Cancel a scheduled email",
+                "tags": [
+                    "Notifications"
+                ]
+            }
+        },
         "/api/v1/notifications/{id}": {
+            "patch": {
+                "description": "Moves a message sent with `sendAt` to another time while it is still scheduled. Answers 409 once it has been released.",
+                "operationId": "rescheduleNotification",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RescheduleNotificationDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Rescheduled",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RescheduleNotificationResponseDto"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Notification not found"
+                    },
+                    "409": {
+                        "description": "The message is not scheduled"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Reschedule a scheduled email",
+                "tags": [
+                    "Notifications"
+                ]
+            },
             "get": {
                 "description": "Returns full details of a single notification including delivery status.",
                 "operationId": "getNotification",
@@ -1022,6 +1133,420 @@
                 ]
             }
         },
+        "/api/v1/monitors": {
+            "get": {
+                "operationId": "listMonitors",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/MonitorDto"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "List monitors with uptime",
+                "tags": [
+                    "Monitors"
+                ]
+            },
+            "post": {
+                "description": "For HTTP, only `url` is required. Private, reserved and internal addresses are rejected.",
+                "operationId": "createMonitor",
+                "parameters": [],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateMonitorDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MonitorDto"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid or non-public URL, interval under the plan floor, or an unknown escalationPolicyId"
+                    },
+                    "403": {
+                        "description": "Plan limit reached, or a role or key that may not do this"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Create an HTTP or heartbeat monitor",
+                "tags": [
+                    "Monitors"
+                ]
+            }
+        },
+        "/api/v1/monitors/{id}": {
+            "get": {
+                "operationId": "getMonitor",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MonitorDto"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such monitor for this tenant"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Get a monitor",
+                "tags": [
+                    "Monitors"
+                ]
+            },
+            "patch": {
+                "operationId": "updateMonitor",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateMonitorDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MonitorDto"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid or non-public URL, interval under the plan floor, a URL on a heartbeat, or an unknown escalationPolicyId"
+                    },
+                    "404": {
+                        "description": "No such monitor for this tenant"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Update a monitor",
+                "tags": [
+                    "Monitors"
+                ]
+            },
+            "delete": {
+                "operationId": "deleteMonitor",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MonitorRemovedDto"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such monitor for this tenant"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Delete a monitor and its history",
+                "tags": [
+                    "Monitors"
+                ]
+            }
+        },
+        "/api/v1/monitors/{id}/pause": {
+            "post": {
+                "operationId": "pauseMonitor",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MonitorDto"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such monitor for this tenant"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Stop checking without deleting",
+                "tags": [
+                    "Monitors"
+                ]
+            }
+        },
+        "/api/v1/monitors/{id}/resume": {
+            "post": {
+                "operationId": "resumeMonitor",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MonitorDto"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Resuming would exceed the plan"
+                    },
+                    "404": {
+                        "description": "No such monitor for this tenant"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Resume a paused monitor",
+                "tags": [
+                    "Monitors"
+                ]
+            }
+        },
+        "/api/v1/monitors/{id}/checks": {
+            "get": {
+                "operationId": "listMonitorChecks",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "required": false,
+                        "in": "query",
+                        "schema": {
+                            "default": 100,
+                            "maximum": 500
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/MonitorCheckDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such monitor for this tenant"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Recent check results, newest first",
+                "tags": [
+                    "Monitors"
+                ]
+            }
+        },
+        "/api/v1/monitors/{id}/incidents": {
+            "get": {
+                "operationId": "listMonitorIncidents",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/MonitorIncidentDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such monitor for this tenant"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Incidents, newest first",
+                "tags": [
+                    "Monitors"
+                ]
+            }
+        },
+        "/api/v1/monitors/{id}/rotate-token": {
+            "post": {
+                "operationId": "rotateMonitorToken",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MonitorDto"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Not a heartbeat monitor"
+                    },
+                    "404": {
+                        "description": "No such monitor for this tenant"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Issue a new ping URL for a heartbeat; the old one stops working",
+                "tags": [
+                    "Monitors"
+                ]
+            }
+        },
         "/api/v1/suppressions": {
             "get": {
                 "description": "Addresses this tenant will not send to (bounces, complaints, manual). Newest first, capped at 500.",
@@ -1113,6 +1638,9 @@
                             }
                         }
                     },
+                    "403": {
+                        "description": "Caller is not an owner or admin of the tenant"
+                    },
                     "404": {
                         "description": "No such suppression for this tenant"
                     }
@@ -1125,6 +1653,755 @@
                 "summary": "Remove a suppression (re-allow sending)",
                 "tags": [
                     "Suppressions"
+                ]
+            }
+        },
+        "/api/v1/alert-channels": {
+            "get": {
+                "operationId": "listAlertChannels",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/AlertChannelDto"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "List alert channels",
+                "tags": [
+                    "Alert Channels"
+                ]
+            },
+            "post": {
+                "operationId": "createAlertChannel",
+                "parameters": [],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateAlertChannelDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AlertChannelDto"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Not a Slack incoming-webhook URL, or e-mail addresses missing or invalid"
+                    },
+                    "403": {
+                        "description": "Channel limit reached, or a role or key that may not do this"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Add a Slack webhook or extra e-mail recipients",
+                "tags": [
+                    "Alert Channels"
+                ]
+            }
+        },
+        "/api/v1/alert-channels/{id}": {
+            "get": {
+                "operationId": "getAlertChannel",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AlertChannelDto"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such alert channel"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Get an alert channel",
+                "tags": [
+                    "Alert Channels"
+                ]
+            },
+            "delete": {
+                "description": "Escalation steps that named it fall back to the owners and admins.",
+                "operationId": "deleteAlertChannel",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AlertChannelRemovedDto"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such alert channel"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Remove an alert channel",
+                "tags": [
+                    "Alert Channels"
+                ]
+            }
+        },
+        "/api/v1/alert-channels/{id}/test": {
+            "post": {
+                "operationId": "testAlertChannel",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AlertChannelTestDto"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "An e-mail channel: it receives the next alert instead"
+                    },
+                    "404": {
+                        "description": "No such alert channel"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Send a test message (Slack); a success clears a broken channel",
+                "tags": [
+                    "Alert Channels"
+                ]
+            }
+        },
+        "/api/v1/escalation-policies": {
+            "get": {
+                "operationId": "listEscalationPolicies",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/EscalationPolicyDto"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "List escalation policies",
+                "tags": [
+                    "Escalation Policies"
+                ]
+            },
+            "post": {
+                "operationId": "createEscalationPolicy",
+                "parameters": [],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateEscalationPolicyDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EscalationPolicyDto"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid steps: the first is not at 0 minutes, delays not increasing, more steps than the plan allows, or an unknown alert channel"
+                    },
+                    "403": {
+                        "description": "Policy limit reached, or a role or key that may not do this"
+                    },
+                    "409": {
+                        "description": "Another policy became the default at the same moment"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Create an escalation policy",
+                "tags": [
+                    "Escalation Policies"
+                ]
+            }
+        },
+        "/api/v1/escalation-policies/{id}": {
+            "get": {
+                "operationId": "getEscalationPolicy",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EscalationPolicyDto"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such escalation policy"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Get an escalation policy",
+                "tags": [
+                    "Escalation Policies"
+                ]
+            },
+            "patch": {
+                "description": "Incidents already under way keep the policy they started with; the change applies from the next incident.",
+                "operationId": "updateEscalationPolicy",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateEscalationPolicyDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EscalationPolicyDto"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid steps"
+                    },
+                    "404": {
+                        "description": "No such escalation policy"
+                    },
+                    "409": {
+                        "description": "Another policy became the default at the same moment"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Change an escalation policy",
+                "tags": [
+                    "Escalation Policies"
+                ]
+            },
+            "delete": {
+                "operationId": "deleteEscalationPolicy",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EscalationPolicyRemovedDto"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such escalation policy"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Remove an escalation policy; its monitors fall back to the default",
+                "tags": [
+                    "Escalation Policies"
+                ]
+            }
+        },
+        "/api/v1/status-pages": {
+            "get": {
+                "operationId": "listStatusPages",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/StatusPageDto"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "List status pages",
+                "tags": [
+                    "Status Pages"
+                ]
+            },
+            "post": {
+                "operationId": "createStatusPage",
+                "parameters": [],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateStatusPageDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/StatusPageDto"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid or reserved address, or a monitor listed twice"
+                    },
+                    "403": {
+                        "description": "Plan limit reached, or a role or key that may not do this"
+                    },
+                    "404": {
+                        "description": "A monitor is not this tenant\u2019s"
+                    },
+                    "409": {
+                        "description": "The address is taken"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Create a status page",
+                "tags": [
+                    "Status Pages"
+                ]
+            }
+        },
+        "/api/v1/status-pages/{id}": {
+            "get": {
+                "operationId": "getStatusPage",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/StatusPageDto"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such status page"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Get a status page",
+                "tags": [
+                    "Status Pages"
+                ]
+            },
+            "patch": {
+                "operationId": "updateStatusPage",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateStatusPageDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/StatusPageDto"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid or reserved address, or a monitor listed twice"
+                    },
+                    "404": {
+                        "description": "No such status page, or a monitor is not this tenant\u2019s"
+                    },
+                    "409": {
+                        "description": "The address is taken"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Change title, address, description, publication and (optionally) the monitor list, in one transaction",
+                "tags": [
+                    "Status Pages"
+                ]
+            },
+            "delete": {
+                "operationId": "deleteStatusPage",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/StatusPageRemovedDto"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such status page"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Delete a status page (its monitors stay)",
+                "tags": [
+                    "Status Pages"
+                ]
+            }
+        },
+        "/api/v1/status-pages/{id}/monitors": {
+            "put": {
+                "operationId": "setStatusPageMonitors",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SetStatusPageMonitorsDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/StatusPageDto"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "A monitor listed twice"
+                    },
+                    "404": {
+                        "description": "No such status page, or a monitor is not this tenant\u2019s"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Replace the page\u2019s monitors (attach, detach, reorder)",
+                "tags": [
+                    "Status Pages"
+                ]
+            },
+            "post": {
+                "operationId": "attachStatusPageMonitor",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StatusPageMonitorInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/StatusPageDto"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such status page, or a monitor is not this tenant\u2019s"
+                    },
+                    "409": {
+                        "description": "Already on the page"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Add one monitor at the end of the page",
+                "tags": [
+                    "Status Pages"
+                ]
+            }
+        },
+        "/api/v1/status-pages/{id}/monitors/{monitorId}": {
+            "delete": {
+                "operationId": "detachStatusPageMonitor",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "monitorId",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/StatusPageDto"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such status page, or the monitor is not on it"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Take one monitor off the page",
+                "tags": [
+                    "Status Pages"
                 ]
             }
         }
@@ -1153,7 +2430,8 @@
                     },
                     "fromName": {
                         "type": "string",
-                        "description": "Default display name for this domain."
+                        "maxLength": 78,
+                        "description": "Default display name for this domain. May not contain < > or a line break."
                     },
                     "region": {
                         "type": "string",
@@ -1224,6 +2502,93 @@
                     "reason"
                 ]
             },
+            "AlertChannelDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "enum": [
+                            "email",
+                            "slack"
+                        ],
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string",
+                        "example": "#ops-alerts"
+                    },
+                    "displayHint": {
+                        "type": "string",
+                        "example": "hooks.slack.com/\u2026/AbCd",
+                        "description": "Masked destination. The webhook URL itself is never returned \u2014 it is a credential."
+                    },
+                    "brokenAt": {
+                        "format": "date-time",
+                        "type": "string",
+                        "nullable": true,
+                        "description": "When the destination stopped accepting alerts."
+                    },
+                    "brokenReason": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "lastDeliveredAt": {
+                        "format": "date-time",
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "createdAt": {
+                        "format": "date-time",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "type",
+                    "name",
+                    "displayHint",
+                    "brokenAt",
+                    "brokenReason",
+                    "lastDeliveredAt",
+                    "createdAt"
+                ]
+            },
+            "AlertChannelRemovedDto": {
+                "type": "object",
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "example": "Alert channel removed"
+                    }
+                },
+                "required": [
+                    "message"
+                ]
+            },
+            "AlertChannelTestDto": {
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "enum": [
+                            "sent",
+                            "broken",
+                            "failed"
+                        ],
+                        "type": "string",
+                        "description": "`sent`: Slack took it (a broken flag is cleared). `broken`: Slack refused the webhook for good. `failed`: try again later."
+                    },
+                    "reason": {
+                        "type": "string",
+                        "description": "Why it was not sent."
+                    }
+                },
+                "required": [
+                    "status"
+                ]
+            },
             "BatchSendDto": {
                 "type": "object",
                 "properties": {
@@ -1237,6 +2602,65 @@
                 },
                 "required": [
                     "messages"
+                ]
+            },
+            "CancelNotificationResponseDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "CANCELED"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "status"
+                ]
+            },
+            "CreateAlertChannelDto": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "enum": [
+                            "email",
+                            "slack"
+                        ],
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "example": "#ops-alerts"
+                    },
+                    "webhookUrl": {
+                        "type": "string",
+                        "format": "uri",
+                        "example": "https://hooks.slack.com/services/T000/B000/XXXXXXXX",
+                        "description": "Slack only: an incoming-webhook URL, https://hooks.slack.com/services/\u2026"
+                    },
+                    "emails": {
+                        "minItems": 1,
+                        "maxItems": 10,
+                        "example": [
+                            "oncall@example.com"
+                        ],
+                        "description": "E-mail only: up to 10 extra recipients beyond the team's owners and admins.",
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "email"
+                        }
+                    }
+                },
+                "required": [
+                    "type"
                 ]
             },
             "CreateDestinationDto": {
@@ -1277,6 +2701,143 @@
                 "required": [
                     "type",
                     "name"
+                ]
+            },
+            "CreateEscalationPolicyDto": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "example": "Business hours on-call"
+                    },
+                    "isDefault": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "The policy for every monitor without its own. At most one per account; setting it moves the flag here."
+                    },
+                    "steps": {
+                        "minItems": 1,
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/EscalationStepDto"
+                        }
+                    },
+                    "repeatLastStepMinutes": {
+                        "type": "integer",
+                        "nullable": true,
+                        "minimum": 5,
+                        "maximum": 1440,
+                        "description": "Repeat the last step this often until somebody acknowledges, at most 12 times. Null (the default): the last step goes out once."
+                    }
+                },
+                "required": [
+                    "name",
+                    "steps"
+                ]
+            },
+            "CreateMonitorDto": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "enum": [
+                            "http",
+                            "heartbeat"
+                        ],
+                        "type": "string",
+                        "default": "http"
+                    },
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "description": "Defaults to the host for HTTP monitors."
+                    },
+                    "url": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2048,
+                        "example": "https://example.com/health",
+                        "description": "Required for HTTP monitors, rejected for heartbeats. http/https only, public addresses only."
+                    },
+                    "intervalSeconds": {
+                        "type": "integer",
+                        "minimum": 30,
+                        "maximum": 86400,
+                        "example": 300,
+                        "description": "Seconds between checks (HTTP) or between expected pings (heartbeat). Floor depends on the plan."
+                    },
+                    "timeoutMs": {
+                        "type": "integer",
+                        "minimum": 1000,
+                        "maximum": 30000,
+                        "default": 10000
+                    },
+                    "expectedStatus": {
+                        "type": "integer",
+                        "nullable": true,
+                        "minimum": 100,
+                        "maximum": 599,
+                        "description": "Exact status code to require. Omit or null for any 2xx."
+                    },
+                    "sslCheck": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Warn before the certificate expires (https only)."
+                    },
+                    "graceSeconds": {
+                        "type": "integer",
+                        "minimum": 60,
+                        "maximum": 86400,
+                        "default": 300,
+                        "description": "Heartbeat only: how late a ping may be before it counts as missed."
+                    },
+                    "escalationPolicyId": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uuid",
+                        "description": "Escalation policy for this monitor's incidents. Null or omitted: the account's default policy."
+                    }
+                }
+            },
+            "CreateStatusPageDto": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "example": "Acme status"
+                    },
+                    "slug": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 48,
+                        "example": "acme",
+                        "description": "The address: pulsenote.eu/status/<slug>. 3\u201348 lowercase letters, digits and hyphens. Derived from the title when omitted."
+                    },
+                    "description": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    },
+                    "isPublished": {
+                        "type": "boolean",
+                        "default": false
+                    },
+                    "monitors": {
+                        "maxItems": 50,
+                        "description": "Monitors to show, in order.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StatusPageMonitorInput"
+                        }
+                    }
+                },
+                "required": [
+                    "title"
                 ]
             },
             "CreatedDestinationDto": {
@@ -1489,6 +3050,7 @@
                     },
                     "region": {
                         "type": "string",
+                        "nullable": true,
                         "description": "AWS SES region this domain sends from (null = platform default)."
                     },
                     "status": {
@@ -1583,11 +3145,102 @@
                     "content"
                 ]
             },
+            "EscalationPolicyDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "isDefault": {
+                        "type": "boolean"
+                    },
+                    "steps": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/EscalationStepDto"
+                        }
+                    },
+                    "repeatLastStepMinutes": {
+                        "type": "integer",
+                        "nullable": true,
+                        "description": "Repeat the last step this often until acknowledged; null = once."
+                    },
+                    "monitorCount": {
+                        "type": "integer",
+                        "description": "Monitors that use this policy as their own."
+                    },
+                    "createdAt": {
+                        "format": "date-time",
+                        "type": "string"
+                    },
+                    "updatedAt": {
+                        "format": "date-time",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "isDefault",
+                    "steps",
+                    "repeatLastStepMinutes",
+                    "monitorCount",
+                    "createdAt",
+                    "updatedAt"
+                ]
+            },
+            "EscalationPolicyRemovedDto": {
+                "type": "object",
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "example": "Escalation policy removed"
+                    }
+                },
+                "required": [
+                    "message"
+                ]
+            },
+            "EscalationStepDto": {
+                "type": "object",
+                "properties": {
+                    "afterMinutes": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1440,
+                        "example": 0,
+                        "description": "Minutes after the first alert. The first step is the first alert itself and must be 0."
+                    },
+                    "alertChannelIds": {
+                        "maxItems": 10,
+                        "description": "Alert channels this step goes to.",
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    "notifyOwnersAndAdmins": {
+                        "type": "boolean",
+                        "description": "Also e-mail the account's active owners and admins."
+                    }
+                },
+                "required": [
+                    "afterMinutes",
+                    "alertChannelIds",
+                    "notifyOwnersAndAdmins"
+                ]
+            },
             "ExportedTemplateDto": {
                 "type": "object",
                 "properties": {
                     "slug": {
                         "type": "string",
+                        "maxLength": 255,
                         "description": "URL-safe identifier, unique per locale."
                     },
                     "locale": {
@@ -1595,19 +3248,23 @@
                         "description": "Locale of this variant (e.g. en, pl)."
                     },
                     "name": {
-                        "type": "string"
+                        "type": "string",
+                        "maxLength": 255
                     },
                     "subject": {
                         "type": "string",
+                        "maxLength": 500,
                         "description": "Subject line."
                     },
                     "body": {
                         "type": "string",
+                        "maxLength": 524288,
                         "description": "Template body (HTML)."
                     },
                     "metadata": {
                         "type": "object",
                         "additionalProperties": true,
+                        "nullable": true,
                         "description": "Arbitrary template metadata."
                     },
                     "isActive": {
@@ -1629,6 +3286,11 @@
                         "type": "number",
                         "description": "Format version of the file being imported. Defaults to the current version.",
                         "example": 1
+                    },
+                    "exportedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "When the file was exported. Ignored; accepted so an export can be imported unchanged."
                     },
                     "templates": {
                         "type": "array",
@@ -1674,6 +3336,281 @@
                     "result"
                 ]
             },
+            "MonitorCheckDto": {
+                "type": "object",
+                "properties": {
+                    "checkedAt": {
+                        "format": "date-time",
+                        "type": "string"
+                    },
+                    "ok": {
+                        "type": "boolean"
+                    },
+                    "statusCode": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "responseTimeMs": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "error": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "checkedAt",
+                    "ok",
+                    "statusCode",
+                    "responseTimeMs",
+                    "error"
+                ]
+            },
+            "MonitorDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "type": {
+                        "enum": [
+                            "http",
+                            "heartbeat"
+                        ],
+                        "type": "string"
+                    },
+                    "url": {
+                        "type": "string",
+                        "nullable": true,
+                        "example": "https://example.com/health",
+                        "description": "HTTP only; null for heartbeats."
+                    },
+                    "pingUrl": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Heartbeat only \u2014 call this URL at the end of every run."
+                    },
+                    "expectedStatus": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "timeoutMs": {
+                        "type": "integer"
+                    },
+                    "intervalSeconds": {
+                        "type": "integer"
+                    },
+                    "graceSeconds": {
+                        "type": "integer"
+                    },
+                    "sslCheck": {
+                        "type": "boolean"
+                    },
+                    "status": {
+                        "enum": [
+                            "pending",
+                            "up",
+                            "down",
+                            "paused"
+                        ],
+                        "type": "string"
+                    },
+                    "pausedReason": {
+                        "type": "string",
+                        "nullable": true,
+                        "enum": [
+                            "user",
+                            "plan_limit",
+                            null
+                        ],
+                        "description": "`user`: paused by a person or a key. `plan_limit`: paused after a downgrade left more monitors than the plan allows."
+                    },
+                    "region": {
+                        "type": "string",
+                        "example": "ams3",
+                        "description": "Probe location. Every check runs from Amsterdam today."
+                    },
+                    "lastCheckedAt": {
+                        "format": "date-time",
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "lastStatusCode": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "lastResponseTimeMs": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "lastError": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "lastPingAt": {
+                        "format": "date-time",
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "sslExpiresAt": {
+                        "format": "date-time",
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "uptime": {
+                        "description": "List only.",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/MonitorUptimeDto"
+                            }
+                        ]
+                    },
+                    "avgResponseTimeMs": {
+                        "type": "integer",
+                        "nullable": true,
+                        "description": "List only. Mean response time of successful checks over 24 hours."
+                    },
+                    "escalationPolicyId": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uuid",
+                        "description": "Own escalation policy; null uses the account's default."
+                    },
+                    "createdAt": {
+                        "format": "date-time",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "type",
+                    "url",
+                    "pingUrl",
+                    "expectedStatus",
+                    "timeoutMs",
+                    "intervalSeconds",
+                    "graceSeconds",
+                    "sslCheck",
+                    "status",
+                    "pausedReason",
+                    "region",
+                    "lastCheckedAt",
+                    "lastStatusCode",
+                    "lastResponseTimeMs",
+                    "lastError",
+                    "lastPingAt",
+                    "sslExpiresAt",
+                    "escalationPolicyId",
+                    "createdAt"
+                ]
+            },
+            "MonitorIncidentDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "startedAt": {
+                        "format": "date-time",
+                        "type": "string"
+                    },
+                    "resolvedAt": {
+                        "format": "date-time",
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "cause": {
+                        "type": "string",
+                        "example": "HTTP 503"
+                    },
+                    "statusCode": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "acknowledgedAt": {
+                        "format": "date-time",
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "acknowledgedBy": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Who took it: a member, an e-mail address, or `Slack: <channel>`."
+                    },
+                    "acknowledgedVia": {
+                        "nullable": true,
+                        "enum": [
+                            "link",
+                            "dashboard",
+                            null
+                        ],
+                        "type": "string"
+                    },
+                    "escalatedToStep": {
+                        "type": "integer",
+                        "nullable": true,
+                        "description": "Highest escalation step sent after the first alert (1 = the first escalation); null when it never escalated."
+                    },
+                    "remindersSent": {
+                        "type": "integer",
+                        "description": "How many times the last step was repeated because nobody took the incident (GP-424)."
+                    }
+                },
+                "required": [
+                    "id",
+                    "startedAt",
+                    "resolvedAt",
+                    "cause",
+                    "statusCode",
+                    "acknowledgedAt",
+                    "acknowledgedBy",
+                    "acknowledgedVia",
+                    "escalatedToStep",
+                    "remindersSent"
+                ]
+            },
+            "MonitorRemovedDto": {
+                "type": "object",
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "example": "Monitor removed"
+                    }
+                },
+                "required": [
+                    "message"
+                ]
+            },
+            "MonitorUptimeDto": {
+                "type": "object",
+                "properties": {
+                    "day": {
+                        "type": "number",
+                        "nullable": true,
+                        "description": "Percent over 24 hours; null before the first verdict."
+                    },
+                    "week": {
+                        "type": "number",
+                        "nullable": true
+                    },
+                    "month": {
+                        "type": "number",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "day",
+                    "week",
+                    "month"
+                ]
+            },
             "NotificationDto": {
                 "type": "object",
                 "properties": {
@@ -1691,11 +3628,13 @@
                     },
                     "templateId": {
                         "type": "string",
+                        "nullable": true,
                         "description": "ID of the template used, if any.",
                         "format": "uuid"
                     },
                     "templateName": {
                         "type": "string",
+                        "nullable": true,
                         "description": "Name of the template used, if any."
                     },
                     "fromAddress": {
@@ -1710,33 +3649,46 @@
                             "DELIVERED",
                             "FAILED",
                             "BOUNCED",
-                            "SANDBOX"
+                            "SANDBOX",
+                            "SCHEDULED",
+                            "CANCELED"
                         ],
                         "type": "string",
                         "description": "Current delivery status."
                     },
                     "providerMessageId": {
                         "type": "string",
+                        "nullable": true,
                         "description": "Upstream provider (SES) message ID."
                     },
                     "sentAt": {
                         "type": "string",
+                        "nullable": true,
                         "format": "date-time",
                         "description": "When the email was handed to the provider."
                     },
                     "deliveredAt": {
                         "type": "string",
+                        "nullable": true,
                         "format": "date-time",
                         "description": "When delivery was confirmed."
                     },
                     "failedAt": {
                         "type": "string",
+                        "nullable": true,
                         "format": "date-time",
                         "description": "When the send failed."
                     },
                     "failureReason": {
                         "type": "string",
-                        "description": "Reason for failure, if failed or bounced."
+                        "nullable": true,
+                        "description": "Reason for failure, if failed or bounced; for a scheduled message cancelled by Pulsenote, why."
+                    },
+                    "scheduledAt": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "date-time",
+                        "description": "For a message sent with `sendAt`: the time it was scheduled for (kept after it went out). Null otherwise."
                     },
                     "createdAt": {
                         "type": "string",
@@ -1840,6 +3792,10 @@
                         "type": "number",
                         "description": "Total notifications sent this calendar month."
                     },
+                    "previousMonthToDate": {
+                        "type": "number",
+                        "description": "Notifications in the previous calendar month up to the same point \u2014 the comparison for thisMonth, which a whole month would always beat."
+                    },
                     "daily": {
                         "type": "array",
                         "description": "Per-day counts by status for the last 30 days.",
@@ -1877,16 +3833,26 @@
                         "items": {
                             "$ref": "#/components/schemas/StreamStatsDto"
                         }
+                    },
+                    "periods": {
+                        "description": "The last 30 days and the 30 before, with the same rates: what a trend is read from. The all-time rates above barely move.",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/StatsPeriodsDto"
+                            }
+                        ]
                     }
                 },
                 "required": [
                     "total",
                     "counts",
                     "thisMonth",
+                    "previousMonthToDate",
                     "daily",
                     "engagement",
                     "rates",
-                    "byStream"
+                    "byStream",
+                    "periods"
                 ]
             },
             "PaginationMetaDto": {
@@ -1945,6 +3911,45 @@
                     "html"
                 ]
             },
+            "RescheduleNotificationDto": {
+                "type": "object",
+                "properties": {
+                    "sendAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-24T09:00:00+01:00",
+                        "description": "The new time, under the same rules as `sendAt` on send: ISO 8601 with a timezone offset, at most 30 days ahead. A time already reached sends it now."
+                    }
+                },
+                "required": [
+                    "sendAt"
+                ]
+            },
+            "RescheduleNotificationResponseDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "SCHEDULED"
+                        ]
+                    },
+                    "scheduledAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "When the message will now be sent."
+                    }
+                },
+                "required": [
+                    "id",
+                    "status",
+                    "scheduledAt"
+                ]
+            },
             "SendEmailDto": {
                 "type": "object",
                 "properties": {
@@ -1983,7 +3988,7 @@
                     },
                     "from": {
                         "type": "string",
-                        "description": "Sender address on a verified domain. Defaults to the tenant default sender."
+                        "description": "Sender address on a verified domain, optionally with a display name: `billing@acme.com` or `Acme Billing <billing@acme.com>`. A name given here replaces the domain's default sender name for this message. Defaults to the tenant default sender."
                     },
                     "subject": {
                         "type": "string",
@@ -2022,6 +4027,12 @@
                             "broadcast"
                         ],
                         "description": "Message stream \u2014 transactional (default) or broadcast. Isolates reputation + suppression."
+                    },
+                    "sendAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-24T09:00:00+01:00",
+                        "description": "Send at this time instead of now: an ISO 8601 date-time with a timezone offset (`Z` or `+01:00`), at most 30 days ahead. The message is accepted with status `SCHEDULED` and every check (plan allowance, sender domain, template) runs now; it counts toward the allowance of the day it was accepted. A time less than a few seconds away, or up to an hour in the past, sends now; further in the past is a 400. Cancel it with `POST /api/v1/notifications/{id}/cancel` or move it with `PATCH /api/v1/notifications/{id}` until it goes out. Not available with attachments. A sandboxed message is rendered at once."
                     }
                 },
                 "required": [
@@ -2044,10 +4055,12 @@
                             "DELIVERED",
                             "FAILED",
                             "BOUNCED",
-                            "SANDBOX"
+                            "SANDBOX",
+                            "SCHEDULED",
+                            "CANCELED"
                         ],
                         "type": "string",
-                        "description": "Status at time of acceptance. `QUEUED` for a normal send. `SANDBOX` when the account has no verified sending domain \u2014 the message is rendered and stored for preview but never delivered."
+                        "description": "Status at time of acceptance. `QUEUED` for a normal send. `SCHEDULED` for a send with a future `sendAt`. `SANDBOX` when the account has no verified sending domain \u2014 the message is rendered and stored for preview but never delivered."
                     },
                     "from": {
                         "type": "string",
@@ -2060,6 +4073,11 @@
                     "message": {
                         "type": "string",
                         "description": "Human-readable explanation, returned in sandbox mode."
+                    },
+                    "scheduledAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Present when the message was scheduled (`status: \"SCHEDULED\"`): when it will be sent."
                     }
                 },
                 "required": [
@@ -2084,7 +4102,8 @@
                     "text": {
                         "type": "string",
                         "maxLength": 4000,
-                        "example": "Order #1042 from Ada Lovelace \u2014 \u20ac240.00"
+                        "example": "Order #1042 from Ada Lovelace \u2014 \u20ac240.00",
+                        "description": "The message. It never notifies anyone: mentions such as `<!channel>`, `<!here>`, `<@U123>` (Slack), `<users/all>` (Google Chat) and `@everyone` (Discord) arrive as plain text, in the title too. Links `<https://\u2026|label>`, `<https://\u2026>` and `<mailto:\u2026>` still work in Slack and Google Chat. A webhook destination receives the text exactly as sent."
                     }
                 },
                 "required": [
@@ -2117,6 +4136,220 @@
                     "id",
                     "status",
                     "channel"
+                ]
+            },
+            "SetStatusPageMonitorsDto": {
+                "type": "object",
+                "properties": {
+                    "monitors": {
+                        "description": "The full list, in display order. Replaces what the page had: attach, detach and reorder in one call.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StatusPageMonitorInput"
+                        }
+                    }
+                },
+                "required": [
+                    "monitors"
+                ]
+            },
+            "StatsPeriodDto": {
+                "type": "object",
+                "properties": {
+                    "from": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Window start, inclusive."
+                    },
+                    "to": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Window end, exclusive."
+                    },
+                    "total": {
+                        "type": "number",
+                        "description": "Notifications created in the window."
+                    },
+                    "counts": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "integer"
+                        },
+                        "description": "Count keyed by status, for the window.",
+                        "example": {
+                            "DELIVERED": 120,
+                            "BOUNCED": 3
+                        }
+                    },
+                    "processed": {
+                        "type": "number",
+                        "description": "Messages with an outcome: the denominator of the delivery and bounce rates (queued, pending and sandbox messages excluded)."
+                    },
+                    "accepted": {
+                        "type": "number",
+                        "description": "Messages the provider accepted (SENT or DELIVERED)."
+                    },
+                    "complaints": {
+                        "type": "number",
+                        "description": "Messages reported as spam."
+                    },
+                    "rates": {
+                        "$ref": "#/components/schemas/NotificationRatesDto"
+                    }
+                },
+                "required": [
+                    "from",
+                    "to",
+                    "total",
+                    "counts",
+                    "processed",
+                    "accepted",
+                    "complaints",
+                    "rates"
+                ]
+            },
+            "StatsPeriodsDto": {
+                "type": "object",
+                "properties": {
+                    "current": {
+                        "description": "The last 30 days, ending now.",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/StatsPeriodDto"
+                            }
+                        ]
+                    },
+                    "previous": {
+                        "description": "The 30 days before that.",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/StatsPeriodDto"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "current",
+                    "previous"
+                ]
+            },
+            "StatusPageDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "slug": {
+                        "type": "string",
+                        "example": "acme"
+                    },
+                    "title": {
+                        "type": "string",
+                        "example": "Acme status"
+                    },
+                    "description": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "isPublished": {
+                        "type": "boolean"
+                    },
+                    "publicUrl": {
+                        "type": "string",
+                        "example": "https://pulsenote.eu/status/acme"
+                    },
+                    "monitors": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StatusPageMonitorDto"
+                        }
+                    },
+                    "createdAt": {
+                        "format": "date-time",
+                        "type": "string"
+                    },
+                    "updatedAt": {
+                        "format": "date-time",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "slug",
+                    "title",
+                    "description",
+                    "isPublished",
+                    "publicUrl",
+                    "monitors",
+                    "createdAt",
+                    "updatedAt"
+                ]
+            },
+            "StatusPageMonitorDto": {
+                "type": "object",
+                "properties": {
+                    "monitorId": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "position": {
+                        "type": "integer",
+                        "description": "0-based display order."
+                    },
+                    "monitorName": {
+                        "type": "string",
+                        "description": "The monitor\u2019s own name, as in Pulsecheck."
+                    },
+                    "monitorStatus": {
+                        "enum": [
+                            "pending",
+                            "up",
+                            "down",
+                            "paused"
+                        ],
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "monitorId",
+                    "displayName",
+                    "position",
+                    "monitorName",
+                    "monitorStatus"
+                ]
+            },
+            "StatusPageMonitorInput": {
+                "type": "object",
+                "properties": {
+                    "monitorId": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "displayName": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "description": "The name the public sees. Defaults to the monitor\u2019s name."
+                    }
+                },
+                "required": [
+                    "monitorId"
+                ]
+            },
+            "StatusPageRemovedDto": {
+                "type": "object",
+                "properties": {
+                    "message": {
+                        "type": "string",
+                        "example": "Status page removed"
+                    }
+                },
+                "required": [
+                    "message"
                 ]
             },
             "StreamStatsDto": {
@@ -2328,11 +4561,129 @@
                     "fromName": {
                         "type": "string",
                         "maxLength": 78,
-                        "description": "Display name recipients see for mail sent from this domain. Set it per domain when one account sends under several brands. Empty string clears it and falls back to the account name."
+                        "description": "Display name recipients see for mail sent from this domain. Set it per domain when one account sends under several brands. Empty string clears it and falls back to the account name. May not contain < > or a line break."
                     },
                     "isDefault": {
                         "type": "boolean",
                         "description": "Make this the domain used when a send omits `from`."
+                    }
+                }
+            },
+            "UpdateEscalationPolicyDto": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "example": "Business hours on-call"
+                    },
+                    "isDefault": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "The policy for every monitor without its own. At most one per account; setting it moves the flag here."
+                    },
+                    "steps": {
+                        "minItems": 1,
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/EscalationStepDto"
+                        }
+                    },
+                    "repeatLastStepMinutes": {
+                        "type": "integer",
+                        "nullable": true,
+                        "minimum": 5,
+                        "maximum": 1440,
+                        "description": "Repeat the last step this often until somebody acknowledges, at most 12 times. Null (the default): the last step goes out once."
+                    }
+                }
+            },
+            "UpdateMonitorDto": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "description": "Defaults to the host for HTTP monitors."
+                    },
+                    "url": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2048,
+                        "example": "https://example.com/health",
+                        "description": "Required for HTTP monitors, rejected for heartbeats. http/https only, public addresses only."
+                    },
+                    "intervalSeconds": {
+                        "type": "integer",
+                        "minimum": 30,
+                        "maximum": 86400,
+                        "example": 300,
+                        "description": "Seconds between checks (HTTP) or between expected pings (heartbeat). Floor depends on the plan."
+                    },
+                    "timeoutMs": {
+                        "type": "integer",
+                        "minimum": 1000,
+                        "maximum": 30000,
+                        "default": 10000
+                    },
+                    "expectedStatus": {
+                        "type": "integer",
+                        "nullable": true,
+                        "minimum": 100,
+                        "maximum": 599,
+                        "description": "Exact status code to require. Omit or null for any 2xx."
+                    },
+                    "sslCheck": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Warn before the certificate expires (https only)."
+                    },
+                    "graceSeconds": {
+                        "type": "integer",
+                        "minimum": 60,
+                        "maximum": 86400,
+                        "default": 300,
+                        "description": "Heartbeat only: how late a ping may be before it counts as missed."
+                    },
+                    "escalationPolicyId": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uuid",
+                        "description": "Escalation policy for this monitor's incidents. Null or omitted: the account's default policy."
+                    }
+                }
+            },
+            "UpdateStatusPageDto": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                    },
+                    "slug": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 48,
+                        "description": "Changing it retires the old address; only this account can take it back for 30 days."
+                    },
+                    "description": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500
+                    },
+                    "isPublished": {
+                        "type": "boolean"
+                    },
+                    "monitors": {
+                        "description": "The full monitor list, in display order, replacing what the page had. Applied in the same transaction as the other fields: either all of it changes or none. Omit to leave the monitors as they are.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StatusPageMonitorInput"
+                        }
                     }
                 }
             },
@@ -2341,19 +4692,23 @@
                 "properties": {
                     "name": {
                         "type": "string",
+                        "maxLength": 255,
                         "description": "Human-readable template name."
                     },
                     "slug": {
                         "type": "string",
+                        "maxLength": 255,
                         "description": "URL-safe identifier, unique per tenant + locale."
                     },
                     "subject": {
                         "type": "string",
+                        "maxLength": 500,
                         "description": "Subject line. Supports template variables."
                     },
                     "body": {
                         "type": "string",
-                        "description": "Template body (HTML). Supports variable interpolation."
+                        "maxLength": 524288,
+                        "description": "Template body (HTML). Handlebars variables, #if, #unless, #each, #with and lookup; partials and decorators are not supported."
                     },
                     "locale": {
                         "type": "string",
