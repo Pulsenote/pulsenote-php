@@ -4,6 +4,13 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.0](https://github.com/Pulsenote/pulsenote-php/compare/1.8.0...1.9.0) (2026-12-27)
+
+
+### Features
+
+* **laravel:** sendAt on PulsenoteMessage for scheduled sending ([#28](https://github.com/Pulsenote/pulsenote-php/issues/28)) ([3509239](https://github.com/Pulsenote/pulsenote-php/commit/350923904f9cac59c6a6afb33fcf1a9726056df1))
+
 ## [1.8.0](https://github.com/Pulsenote/pulsenote-php/compare/1.7.0...1.8.0) (2026-12-27)
 
 
