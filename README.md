@@ -418,6 +418,63 @@ nothing. API errors propagate exactly as for email — an unknown destination is
 
 See [`examples/laravel-notification.php`](examples/laravel-notification.php).
 
+#### Scheduled sending
+
+`->sendAt()` on the message passes [`sendAt`](#scheduled-sending) through to the
+send: Pulsenote holds the email and sends it at that time, at most 30 days ahead. It
+takes any `DateTimeInterface` — Carbon included — or an ISO 8601 string with an
+offset:
+
+```php
+public function toPulsenote(object $notifiable): PulsenoteMessage
+{
+    return PulsenoteMessage::make()
+        ->template('trial-ending')
+        ->data(['name' => $notifiable->name])
+        ->sendAt($notifiable->trial_ends_at->subDays(3));   // a Carbon instance
+}
+```
+
+The channel still calls the API when the notification is sent, so every check
+(allowance, sender domain, template) runs then and an error is thrown then; the
+message is accepted as `SCHEDULED`. Not available with attachments.
+
+**`sendAt` is not Laravel's `->delay()`.** A queued notification with a delay sits in
+*your* queue: nothing reaches Pulsenote until a worker picks the job up, it depends on
+your queue driver keeping it (and on the driver's own limits — SQS caps a delay at 15
+minutes), and once dispatched there is no handle on it. With `sendAt` the message is
+already with Pulsenote, as `SCHEDULED`: it survives worker restarts and deploys, and
+can be moved or called off by id. You can combine
+the two, but note that `toPulsenote()` runs inside the delayed job, so a relative time
+like `now()->addHour()` computed there counts from when the job runs.
+
+**Cancelling it.** The channel returns the `SendEmailResponse`, and Laravel passes a
+channel's return value to the `NotificationSent` event as `$event->response`. Keep the
+id from a listener:
+
+```php
+use Illuminate\Notifications\Events\NotificationSent;
+use Pulsenote\Model\SendEmailResponse;
+
+Event::listen(function (NotificationSent $event) {
+    if ($event->channel === 'pulsenote' && $event->response instanceof SendEmailResponse) {
+        $event->notifiable->update(['trial_reminder_id' => $event->response->id]);
+    }
+});
+```
+
+and later, with the client:
+
+```php
+use Pulsenote\Laravel\Facades\Pulsenote;
+
+Pulsenote::notifications()->cancel($user->trial_reminder_id);                    // never sent
+Pulsenote::notifications()->reschedule($user->trial_reminder_id, now()->addWeek()); // or moved
+```
+
+Both throw `ConflictException` once the message has gone out. `Notification::send()`
+itself returns nothing, so the event is the only place the channel's result surfaces.
+
 ### Mail transport — `MAIL_MAILER=pulsenote`
 
 The channel above needs a `toPulsenote()` method on every notification. The **mail
@@ -477,6 +534,18 @@ you want; it is a behaviour change if you were relying on a shared `To`.
 That fan-out decides how copies travel: `cc` and `bcc` ride on the **first** message
 only, so a cc'd address receives one copy rather than one per recipient. `replyTo`
 and attachments go on every message.
+
+#### Delayed mail — `->later()`
+
+The transport has no `sendAt`: a Symfony `Email` carries no send time, and the
+transport does not invent a header for one. `Mail::to($user)->later(now()->addHour(),
+new TrialEnding())` and a queued Mailable's `delay` work as usual — **as Laravel queue
+delays**: the job waits in your queue and the email reaches Pulsenote, and is sent at
+once, when a worker runs it. That delay is lost if your queue loses the job, and
+cannot be cancelled through Pulsenote. When you need Pulsenote to hold the message —
+surviving worker restarts, cancellable by id — send it through the
+[notification channel with `->sendAt()`](#scheduled-sending-1) or with
+`notifications->send(sendAt: …)`.
 
 ## Symfony Mailer
 

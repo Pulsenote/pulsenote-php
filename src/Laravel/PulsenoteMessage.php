@@ -46,6 +46,8 @@ final class PulsenoteMessage
     /** @var array<string,mixed>|null */
     public ?array $templateData = null;
 
+    public \DateTimeInterface|string|null $sendAt = null;
+
     public static function make(): self
     {
         return new self();
@@ -166,6 +168,29 @@ final class PulsenoteMessage
     public function locale(string $locale): self
     {
         $this->locale = $locale;
+
+        return $this;
+    }
+
+    /**
+     * Have Pulsenote send the message at this time instead of now, at most 30 days
+     * ahead: any `DateTimeInterface` (Carbon included — `now()->addDay()`), or an ISO
+     * 8601 string with an offset (`2026-12-24T09:00:00+01:00`).
+     *
+     * The send call itself still happens when the channel runs, and every check
+     * (allowance, sender domain, template) runs then; Pulsenote holds the message and
+     * the channel returns a `SCHEDULED` {@see \Pulsenote\Model\SendEmailResponse}
+     * whose id can be passed to `notifications->reschedule()` or `->cancel()`. Not
+     * available with attachments.
+     *
+     * This is not Laravel's `->delay()`: a queue delay keeps the job in your queue
+     * and nothing reaches Pulsenote until a worker picks it up. `toPulsenote()` runs
+     * inside that job, so a relative time (`now()->addHour()`) computed there counts
+     * from when the job runs, not from when the notification was dispatched.
+     */
+    public function sendAt(\DateTimeInterface|string $when): self
+    {
+        $this->sendAt = $when;
 
         return $this;
     }

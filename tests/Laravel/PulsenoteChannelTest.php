@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Pulsenote\Tests\Laravel;
 
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Carbon;
+use Pulsenote\Enum\NotificationStatus;
 use Pulsenote\Exception\ConfigurationException;
 use Pulsenote\Laravel\PulsenoteChannel;
 use Pulsenote\Laravel\PulsenoteMessage;
@@ -80,6 +82,67 @@ final class PulsenoteChannelTest extends TestCase
         );
 
         self::assertSame('plain@example.com', $this->http->lastBody()['to']);
+    }
+
+    private function queueScheduled(): void
+    {
+        $this->http->push(202, [
+            'id' => 'n-1',
+            'status' => 'SCHEDULED',
+            'from' => 'noreply@acme.com',
+            'scheduledAt' => '2026-12-24T08:00:00.000Z',
+        ]);
+    }
+
+    public function testPassesSendAtThroughAndReturnsTheScheduledResponse(): void
+    {
+        $this->queueScheduled();
+
+        $response = $this->channel()->send(
+            new NotifiableUser('greg@example.com'),
+            new RawNotification(PulsenoteMessage::make()
+                ->template('trial-ending')
+                ->sendAt(new \DateTimeImmutable('2026-12-24 09:00', new \DateTimeZone('Europe/Warsaw')))),
+        );
+
+        self::assertSame('2026-12-24T09:00:00+01:00', $this->http->lastBody()['sendAt']);
+        self::assertSame('n-1', $response->id);
+        self::assertSame(NotificationStatus::Scheduled, $response->status);
+        self::assertNotNull($response->scheduledAt);
+        self::assertSame('2026-12-24T08:00:00+00:00', $response->scheduledAt->format(\DATE_ATOM));
+    }
+
+    public function testAcceptsCarbon(): void
+    {
+        $this->queueScheduled();
+
+        $this->channel()->send(
+            new NotifiableUser('greg@example.com'),
+            new RawNotification(PulsenoteMessage::make()
+                ->html('<b>Hi</b>')
+                ->sendAt(Carbon::parse('2026-12-24 09:00', 'Europe/Warsaw'))),
+        );
+
+        self::assertSame('2026-12-24T09:00:00+01:00', $this->http->lastBody()['sendAt']);
+    }
+
+    public function testSendsAStringSendAtAsGiven(): void
+    {
+        $this->queueScheduled();
+
+        $this->channel()->send(
+            new NotifiableUser('greg@example.com'),
+            new RawNotification(PulsenoteMessage::make()->html('<b>Hi</b>')->sendAt('2026-12-24T08:00:00Z')),
+        );
+
+        self::assertSame('2026-12-24T08:00:00Z', $this->http->lastBody()['sendAt']);
+    }
+
+    public function testALaterSendAtReplacesAnEarlierOne(): void
+    {
+        $message = PulsenoteMessage::make()->sendAt('2026-12-24T08:00:00Z')->sendAt('2026-12-25T08:00:00Z');
+
+        self::assertSame('2026-12-25T08:00:00Z', $message->sendAt);
     }
 
     public function testRejectsANotificationWithoutToPulsenote(): void

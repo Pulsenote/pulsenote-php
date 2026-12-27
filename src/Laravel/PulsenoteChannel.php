@@ -22,6 +22,9 @@ use Pulsenote\Pulsenote;
  * }
  * ```
  *
+ * The return value — the {@see SendEmailResponse}, with the notification id — is what
+ * Laravel hands to the `NotificationSent` event as `$event->response`.
+ *
  * Failures propagate as {@see \Pulsenote\Exception\PulsenoteException} subclasses, so a
  * queued notification fails (and retries) on the usual Laravel path.
  */
@@ -67,6 +70,7 @@ final class PulsenoteChannel
             templateSlug: $message->templateSlug,
             locale: $message->locale,
             templateData: $message->templateData,
+            sendAt: $message->sendAt,
         );
     }
 
