@@ -97,6 +97,50 @@
             }
         },
         "/api/v1/destinations/{id}": {
+            "get": {
+                "operationId": "getDestination",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DestinationDto"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such destination",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Get a destination",
+                "tags": [
+                    "Destinations"
+                ]
+            },
             "delete": {
                 "operationId": "deleteDestination",
                 "parameters": [
@@ -226,10 +270,24 @@
                         }
                     },
                     "401": {
-                        "description": "Invalid API key"
+                        "description": "Invalid API key",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     },
                     "429": {
-                        "description": "Rate limit exceeded"
+                        "description": "Rate limit exceeded",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -416,10 +474,24 @@
                         }
                     },
                     "404": {
-                        "description": "Notification not found"
+                        "description": "Notification not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     },
                     "409": {
-                        "description": "The message is not scheduled"
+                        "description": "The message is not scheduled",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -469,10 +541,24 @@
                         }
                     },
                     "404": {
-                        "description": "Notification not found"
+                        "description": "Notification not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     },
                     "409": {
-                        "description": "The message is not scheduled"
+                        "description": "The message is not scheduled",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -510,7 +596,14 @@
                         }
                     },
                     "404": {
-                        "description": "Notification not found"
+                        "description": "Notification not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -521,6 +614,860 @@
                 "summary": "Get notification by ID",
                 "tags": [
                     "Notifications"
+                ]
+            }
+        },
+        "/api/v1/monitors": {
+            "get": {
+                "operationId": "listMonitors",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/MonitorDto"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "List monitors with uptime",
+                "tags": [
+                    "Monitors"
+                ]
+            },
+            "post": {
+                "description": "For HTTP, only `url` is required. Private, reserved and internal addresses are rejected.",
+                "operationId": "createMonitor",
+                "parameters": [],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateMonitorDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MonitorDto"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid or non-public URL, interval under the plan floor, or an unknown escalationPolicyId",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Plan limit reached, or a role or key that may not do this",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Create an HTTP or heartbeat monitor",
+                "tags": [
+                    "Monitors"
+                ]
+            }
+        },
+        "/api/v1/monitors/{id}": {
+            "get": {
+                "operationId": "getMonitor",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MonitorDto"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such monitor for this tenant",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Get a monitor",
+                "tags": [
+                    "Monitors"
+                ]
+            },
+            "patch": {
+                "operationId": "updateMonitor",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateMonitorDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MonitorDto"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Invalid or non-public URL, interval under the plan floor, a URL on a heartbeat, or an unknown escalationPolicyId",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such monitor for this tenant",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Update a monitor",
+                "tags": [
+                    "Monitors"
+                ]
+            },
+            "delete": {
+                "operationId": "deleteMonitor",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MonitorRemovedDto"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such monitor for this tenant",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Delete a monitor and its history",
+                "tags": [
+                    "Monitors"
+                ]
+            }
+        },
+        "/api/v1/monitors/{id}/pause": {
+            "post": {
+                "operationId": "pauseMonitor",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MonitorDto"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such monitor for this tenant",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Stop checking without deleting",
+                "tags": [
+                    "Monitors"
+                ]
+            }
+        },
+        "/api/v1/monitors/{id}/resume": {
+            "post": {
+                "operationId": "resumeMonitor",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MonitorDto"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Resuming would exceed the plan",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such monitor for this tenant",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Resume a paused monitor",
+                "tags": [
+                    "Monitors"
+                ]
+            }
+        },
+        "/api/v1/monitors/{id}/checks": {
+            "get": {
+                "operationId": "listMonitorChecks",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "required": false,
+                        "in": "query",
+                        "schema": {
+                            "default": 100,
+                            "maximum": 500
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/MonitorCheckDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such monitor for this tenant",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Recent check results, newest first",
+                "tags": [
+                    "Monitors"
+                ]
+            }
+        },
+        "/api/v1/monitors/{id}/incidents": {
+            "get": {
+                "operationId": "listMonitorIncidents",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/MonitorIncidentDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such monitor for this tenant",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Incidents, newest first",
+                "tags": [
+                    "Monitors"
+                ]
+            }
+        },
+        "/api/v1/monitors/{id}/rotate-token": {
+            "post": {
+                "operationId": "rotateMonitorToken",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MonitorDto"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Not a heartbeat monitor",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No such monitor for this tenant",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Issue a new ping URL for a heartbeat; the old one stops working",
+                "tags": [
+                    "Monitors"
+                ]
+            }
+        },
+        "/api/v1/domains": {
+            "get": {
+                "operationId": "listDomains",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "Domains",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/DomainDto"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "List sender domains",
+                "tags": [
+                    "Domains"
+                ]
+            },
+            "post": {
+                "description": "Registers the domain with SES and returns the DNS records to publish.",
+                "operationId": "addDomain",
+                "parameters": [],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AddDomainDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Domain registered",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DomainDto"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Domain already registered",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Add a sender domain",
+                "tags": [
+                    "Domains"
+                ]
+            }
+        },
+        "/api/v1/domains/{id}": {
+            "get": {
+                "operationId": "getDomain",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Domain",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DomainDto"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Domain not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Get a sender domain",
+                "tags": [
+                    "Domains"
+                ]
+            },
+            "patch": {
+                "description": "Change the from address, display name or default flag. The domain name itself is not editable \u2014 that is a different SES identity with different DNS records. `isDefault: true` moves the default here from any other domain; `isDefault: false` only clears it on this one, leaving the account without a default.",
+                "operationId": "updateDomain",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateDomainDto"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Domain updated",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DomainDto"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "From address is not on this domain",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Domain not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Update a sender domain",
+                "tags": [
+                    "Domains"
+                ]
+            },
+            "delete": {
+                "description": "Removes the domain from SES and Pulsenote.",
+                "operationId": "deleteDomain",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Deleted"
+                    },
+                    "404": {
+                        "description": "Domain not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Delete a sender domain",
+                "tags": [
+                    "Domains"
+                ]
+            }
+        },
+        "/api/v1/domains/{id}/dns-records": {
+            "get": {
+                "description": "Returns the DNS records to publish and per-record verification state.",
+                "operationId": "getDomainDnsRecords",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "DNS records",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DomainDnsRecordsDto"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Domain not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Get DNS records",
+                "tags": [
+                    "Domains"
+                ]
+            }
+        },
+        "/api/v1/domains/{id}/zone-file": {
+            "get": {
+                "description": "Returns a ready-to-import BIND zone file with all required DNS records.",
+                "operationId": "getDomainZoneFile",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Zone file (text/plain attachment)"
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Download BIND zone file",
+                "tags": [
+                    "Domains"
+                ]
+            }
+        },
+        "/api/v1/domains/{id}/verify": {
+            "post": {
+                "description": "Re-checks SES + DNS state and updates the domain status.",
+                "operationId": "verifyDomain",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Verification result",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DomainDto"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Domain not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "api-key": []
+                    }
+                ],
+                "summary": "Trigger domain verification",
+                "tags": [
+                    "Domains"
                 ]
             }
         },
@@ -694,7 +1641,14 @@
                         }
                     },
                     "404": {
-                        "description": "Template not found"
+                        "description": "Template not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -806,10 +1760,24 @@
                         }
                     },
                     "400": {
-                        "description": "Malformed or unsupported file"
+                        "description": "Malformed or unsupported file",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     },
                     "403": {
-                        "description": "Plan template limit reached"
+                        "description": "Plan template limit reached",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -867,683 +1835,6 @@
                 "summary": "Preview template",
                 "tags": [
                     "Templates"
-                ]
-            }
-        },
-        "/api/v1/domains": {
-            "get": {
-                "operationId": "listDomains",
-                "parameters": [],
-                "responses": {
-                    "200": {
-                        "description": "Domains",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/components/schemas/DomainDto"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "api-key": []
-                    }
-                ],
-                "summary": "List sender domains",
-                "tags": [
-                    "Domains"
-                ]
-            },
-            "post": {
-                "description": "Registers the domain with SES and returns the DNS records to publish.",
-                "operationId": "addDomain",
-                "parameters": [],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/AddDomainDto"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "201": {
-                        "description": "Domain registered",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/DomainDto"
-                                }
-                            }
-                        }
-                    },
-                    "409": {
-                        "description": "Domain already registered"
-                    }
-                },
-                "security": [
-                    {
-                        "api-key": []
-                    }
-                ],
-                "summary": "Add a sender domain",
-                "tags": [
-                    "Domains"
-                ]
-            }
-        },
-        "/api/v1/domains/{id}": {
-            "patch": {
-                "description": "Change the from address, display name or default flag. The domain name itself is not editable \u2014 that is a different SES identity with different DNS records.",
-                "operationId": "updateDomain",
-                "parameters": [
-                    {
-                        "name": "id",
-                        "required": true,
-                        "in": "path",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/UpdateDomainDto"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "Domain updated",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/DomainDto"
-                                }
-                            }
-                        }
-                    },
-                    "400": {
-                        "description": "From address is not on this domain"
-                    },
-                    "404": {
-                        "description": "Domain not found"
-                    }
-                },
-                "security": [
-                    {
-                        "api-key": []
-                    }
-                ],
-                "summary": "Update a sender domain",
-                "tags": [
-                    "Domains"
-                ]
-            },
-            "delete": {
-                "description": "Removes the domain from SES and Pulsenote.",
-                "operationId": "deleteDomain",
-                "parameters": [
-                    {
-                        "name": "id",
-                        "required": true,
-                        "in": "path",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Deleted"
-                    },
-                    "404": {
-                        "description": "Domain not found"
-                    }
-                },
-                "security": [
-                    {
-                        "api-key": []
-                    }
-                ],
-                "summary": "Delete a sender domain",
-                "tags": [
-                    "Domains"
-                ]
-            }
-        },
-        "/api/v1/domains/{id}/dns-records": {
-            "get": {
-                "description": "Returns the DNS records to publish and per-record verification state.",
-                "operationId": "getDomainDnsRecords",
-                "parameters": [
-                    {
-                        "name": "id",
-                        "required": true,
-                        "in": "path",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "DNS records",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/DomainDnsRecordsDto"
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "Domain not found"
-                    }
-                },
-                "security": [
-                    {
-                        "api-key": []
-                    }
-                ],
-                "summary": "Get DNS records",
-                "tags": [
-                    "Domains"
-                ]
-            }
-        },
-        "/api/v1/domains/{id}/zone-file": {
-            "get": {
-                "description": "Returns a ready-to-import BIND zone file with all required DNS records.",
-                "operationId": "getDomainZoneFile",
-                "parameters": [
-                    {
-                        "name": "id",
-                        "required": true,
-                        "in": "path",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Zone file (text/plain attachment)"
-                    }
-                },
-                "security": [
-                    {
-                        "api-key": []
-                    }
-                ],
-                "summary": "Download BIND zone file",
-                "tags": [
-                    "Domains"
-                ]
-            }
-        },
-        "/api/v1/domains/{id}/verify": {
-            "post": {
-                "description": "Re-checks SES + DNS state and updates the domain status.",
-                "operationId": "verifyDomain",
-                "parameters": [
-                    {
-                        "name": "id",
-                        "required": true,
-                        "in": "path",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "201": {
-                        "description": "Verification result",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/DomainDto"
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "Domain not found"
-                    }
-                },
-                "security": [
-                    {
-                        "api-key": []
-                    }
-                ],
-                "summary": "Trigger domain verification",
-                "tags": [
-                    "Domains"
-                ]
-            }
-        },
-        "/api/v1/monitors": {
-            "get": {
-                "operationId": "listMonitors",
-                "parameters": [],
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/components/schemas/MonitorDto"
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "api-key": []
-                    }
-                ],
-                "summary": "List monitors with uptime",
-                "tags": [
-                    "Monitors"
-                ]
-            },
-            "post": {
-                "description": "For HTTP, only `url` is required. Private, reserved and internal addresses are rejected.",
-                "operationId": "createMonitor",
-                "parameters": [],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/CreateMonitorDto"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "201": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/MonitorDto"
-                                }
-                            }
-                        }
-                    },
-                    "400": {
-                        "description": "Invalid or non-public URL, interval under the plan floor, or an unknown escalationPolicyId"
-                    },
-                    "403": {
-                        "description": "Plan limit reached, or a role or key that may not do this"
-                    }
-                },
-                "security": [
-                    {
-                        "api-key": []
-                    }
-                ],
-                "summary": "Create an HTTP or heartbeat monitor",
-                "tags": [
-                    "Monitors"
-                ]
-            }
-        },
-        "/api/v1/monitors/{id}": {
-            "get": {
-                "operationId": "getMonitor",
-                "parameters": [
-                    {
-                        "name": "id",
-                        "required": true,
-                        "in": "path",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/MonitorDto"
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "No such monitor for this tenant"
-                    }
-                },
-                "security": [
-                    {
-                        "api-key": []
-                    }
-                ],
-                "summary": "Get a monitor",
-                "tags": [
-                    "Monitors"
-                ]
-            },
-            "patch": {
-                "operationId": "updateMonitor",
-                "parameters": [
-                    {
-                        "name": "id",
-                        "required": true,
-                        "in": "path",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/UpdateMonitorDto"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/MonitorDto"
-                                }
-                            }
-                        }
-                    },
-                    "400": {
-                        "description": "Invalid or non-public URL, interval under the plan floor, a URL on a heartbeat, or an unknown escalationPolicyId"
-                    },
-                    "404": {
-                        "description": "No such monitor for this tenant"
-                    }
-                },
-                "security": [
-                    {
-                        "api-key": []
-                    }
-                ],
-                "summary": "Update a monitor",
-                "tags": [
-                    "Monitors"
-                ]
-            },
-            "delete": {
-                "operationId": "deleteMonitor",
-                "parameters": [
-                    {
-                        "name": "id",
-                        "required": true,
-                        "in": "path",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/MonitorRemovedDto"
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "No such monitor for this tenant"
-                    }
-                },
-                "security": [
-                    {
-                        "api-key": []
-                    }
-                ],
-                "summary": "Delete a monitor and its history",
-                "tags": [
-                    "Monitors"
-                ]
-            }
-        },
-        "/api/v1/monitors/{id}/pause": {
-            "post": {
-                "operationId": "pauseMonitor",
-                "parameters": [
-                    {
-                        "name": "id",
-                        "required": true,
-                        "in": "path",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/MonitorDto"
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "No such monitor for this tenant"
-                    }
-                },
-                "security": [
-                    {
-                        "api-key": []
-                    }
-                ],
-                "summary": "Stop checking without deleting",
-                "tags": [
-                    "Monitors"
-                ]
-            }
-        },
-        "/api/v1/monitors/{id}/resume": {
-            "post": {
-                "operationId": "resumeMonitor",
-                "parameters": [
-                    {
-                        "name": "id",
-                        "required": true,
-                        "in": "path",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/MonitorDto"
-                                }
-                            }
-                        }
-                    },
-                    "403": {
-                        "description": "Resuming would exceed the plan"
-                    },
-                    "404": {
-                        "description": "No such monitor for this tenant"
-                    }
-                },
-                "security": [
-                    {
-                        "api-key": []
-                    }
-                ],
-                "summary": "Resume a paused monitor",
-                "tags": [
-                    "Monitors"
-                ]
-            }
-        },
-        "/api/v1/monitors/{id}/checks": {
-            "get": {
-                "operationId": "listMonitorChecks",
-                "parameters": [
-                    {
-                        "name": "id",
-                        "required": true,
-                        "in": "path",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "name": "limit",
-                        "required": false,
-                        "in": "query",
-                        "schema": {
-                            "default": 100,
-                            "maximum": 500
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/components/schemas/MonitorCheckDto"
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "No such monitor for this tenant"
-                    }
-                },
-                "security": [
-                    {
-                        "api-key": []
-                    }
-                ],
-                "summary": "Recent check results, newest first",
-                "tags": [
-                    "Monitors"
-                ]
-            }
-        },
-        "/api/v1/monitors/{id}/incidents": {
-            "get": {
-                "operationId": "listMonitorIncidents",
-                "parameters": [
-                    {
-                        "name": "id",
-                        "required": true,
-                        "in": "path",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/components/schemas/MonitorIncidentDto"
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "No such monitor for this tenant"
-                    }
-                },
-                "security": [
-                    {
-                        "api-key": []
-                    }
-                ],
-                "summary": "Incidents, newest first",
-                "tags": [
-                    "Monitors"
-                ]
-            }
-        },
-        "/api/v1/monitors/{id}/rotate-token": {
-            "post": {
-                "operationId": "rotateMonitorToken",
-                "parameters": [
-                    {
-                        "name": "id",
-                        "required": true,
-                        "in": "path",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/MonitorDto"
-                                }
-                            }
-                        }
-                    },
-                    "400": {
-                        "description": "Not a heartbeat monitor"
-                    },
-                    "404": {
-                        "description": "No such monitor for this tenant"
-                    }
-                },
-                "security": [
-                    {
-                        "api-key": []
-                    }
-                ],
-                "summary": "Issue a new ping URL for a heartbeat; the old one stops working",
-                "tags": [
-                    "Monitors"
                 ]
             }
         },
@@ -1639,10 +1930,24 @@
                         }
                     },
                     "403": {
-                        "description": "Caller is not an owner or admin of the tenant"
+                        "description": "Caller is not an owner or admin of the tenant",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     },
                     "404": {
-                        "description": "No such suppression for this tenant"
+                        "description": "No such suppression for this tenant",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -1710,10 +2015,24 @@
                         }
                     },
                     "400": {
-                        "description": "Not a Slack incoming-webhook URL, or e-mail addresses missing or invalid"
+                        "description": "Not a Slack incoming-webhook URL, or e-mail addresses missing or invalid",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     },
                     "403": {
-                        "description": "Channel limit reached, or a role or key that may not do this"
+                        "description": "Channel limit reached, or a role or key that may not do this",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -1752,7 +2071,14 @@
                         }
                     },
                     "404": {
-                        "description": "No such alert channel"
+                        "description": "No such alert channel",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -1790,7 +2116,14 @@
                         }
                     },
                     "404": {
-                        "description": "No such alert channel"
+                        "description": "No such alert channel",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -1829,10 +2162,24 @@
                         }
                     },
                     "400": {
-                        "description": "An e-mail channel: it receives the next alert instead"
+                        "description": "An e-mail channel: it receives the next alert instead",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     },
                     "404": {
-                        "description": "No such alert channel"
+                        "description": "No such alert channel",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -1900,13 +2247,34 @@
                         }
                     },
                     "400": {
-                        "description": "Invalid steps: the first is not at 0 minutes, delays not increasing, more steps than the plan allows, or an unknown alert channel"
+                        "description": "Invalid steps: the first is not at 0 minutes, delays not increasing, more steps than the plan allows, or an unknown alert channel",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     },
                     "403": {
-                        "description": "Policy limit reached, or a role or key that may not do this"
+                        "description": "Policy limit reached, or a role or key that may not do this",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     },
                     "409": {
-                        "description": "Another policy became the default at the same moment"
+                        "description": "Another policy became the default at the same moment",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -1945,7 +2313,14 @@
                         }
                     },
                     "404": {
-                        "description": "No such escalation policy"
+                        "description": "No such escalation policy",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -1993,13 +2368,34 @@
                         }
                     },
                     "400": {
-                        "description": "Invalid steps"
+                        "description": "Invalid steps",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     },
                     "404": {
-                        "description": "No such escalation policy"
+                        "description": "No such escalation policy",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     },
                     "409": {
-                        "description": "Another policy became the default at the same moment"
+                        "description": "Another policy became the default at the same moment",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -2036,7 +2432,14 @@
                         }
                     },
                     "404": {
-                        "description": "No such escalation policy"
+                        "description": "No such escalation policy",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -2104,16 +2507,44 @@
                         }
                     },
                     "400": {
-                        "description": "Invalid or reserved address, or a monitor listed twice"
+                        "description": "Invalid or reserved address, or a monitor listed twice",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     },
                     "403": {
-                        "description": "Plan limit reached, or a role or key that may not do this"
+                        "description": "Plan limit reached, or a role or key that may not do this",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     },
                     "404": {
-                        "description": "A monitor is not this tenant\u2019s"
+                        "description": "A monitor is not this tenant\u2019s",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     },
                     "409": {
-                        "description": "The address is taken"
+                        "description": "The address is taken",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -2152,7 +2583,14 @@
                         }
                     },
                     "404": {
-                        "description": "No such status page"
+                        "description": "No such status page",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -2199,13 +2637,34 @@
                         }
                     },
                     "400": {
-                        "description": "Invalid or reserved address, or a monitor listed twice"
+                        "description": "Invalid or reserved address, or a monitor listed twice",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     },
                     "404": {
-                        "description": "No such status page, or a monitor is not this tenant\u2019s"
+                        "description": "No such status page, or a monitor is not this tenant\u2019s",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     },
                     "409": {
-                        "description": "The address is taken"
+                        "description": "The address is taken",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -2242,7 +2701,14 @@
                         }
                     },
                     "404": {
-                        "description": "No such status page"
+                        "description": "No such status page",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -2291,10 +2757,24 @@
                         }
                     },
                     "400": {
-                        "description": "A monitor listed twice"
+                        "description": "A monitor listed twice",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     },
                     "404": {
-                        "description": "No such status page, or a monitor is not this tenant\u2019s"
+                        "description": "No such status page, or a monitor is not this tenant\u2019s",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -2341,10 +2821,24 @@
                         }
                     },
                     "404": {
-                        "description": "No such status page, or a monitor is not this tenant\u2019s"
+                        "description": "No such status page, or a monitor is not this tenant\u2019s",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     },
                     "409": {
-                        "description": "Already on the page"
+                        "description": "Already on the page",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -2391,7 +2885,14 @@
                         }
                     },
                     "404": {
-                        "description": "No such status page, or the monitor is not on it"
+                        "description": "No such status page, or the monitor is not on it",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -2525,6 +3026,16 @@
                         "example": "hooks.slack.com/\u2026/AbCd",
                         "description": "Masked destination. The webhook URL itself is never returned \u2014 it is a credential."
                     },
+                    "emails": {
+                        "example": [
+                            "oncall@example.com"
+                        ],
+                        "description": "E-mail channels only: the recipients, lower-cased. Never present on a Slack channel.",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
                     "brokenAt": {
                         "format": "date-time",
                         "type": "string",
@@ -2621,6 +3132,63 @@
                 "required": [
                     "id",
                     "status"
+                ]
+            },
+            "CheckedDnsRecordDto": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "CNAME",
+                            "MX",
+                            "TXT"
+                        ]
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Record name/host."
+                    },
+                    "value": {
+                        "type": "string",
+                        "description": "Record value."
+                    },
+                    "purpose": {
+                        "type": "string",
+                        "description": "What this record is for."
+                    },
+                    "priority": {
+                        "type": "number",
+                        "description": "Priority (MX records only)."
+                    },
+                    "state": {
+                        "enum": [
+                            "ok",
+                            "missing",
+                            "conflict",
+                            "unknown"
+                        ],
+                        "type": "string",
+                        "description": "`ok`: published (an SPF record that already includes amazonses.com and any DMARC policy count). `missing`: nothing at that name \u2014 publish it. `conflict`: something else is published at that name (a second SPF or DMARC record, or a CNAME pointing elsewhere) \u2014 merge or replace it, do not add a second one. `unknown`: the lookup failed; try again later."
+                    },
+                    "found": {
+                        "description": "What is published at that name today, when relevant.",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "note": {
+                        "type": "string",
+                        "description": "Why the record is not `ok`, in words you can act on."
+                    }
+                },
+                "required": [
+                    "type",
+                    "name",
+                    "value",
+                    "purpose",
+                    "state"
                 ]
             },
             "CreateAlertChannelDto": {
@@ -2863,6 +3431,11 @@
                         "type": "string",
                         "description": "The URL with everything secret left out."
                     },
+                    "channel": {
+                        "type": "string",
+                        "example": "ops-alerts",
+                        "description": "Slack destinations set up with an app token only: the channel it posts to, as stored (a lower-case name without `#`, or a channel ID). The token is never returned."
+                    },
                     "brokenAt": {
                         "format": "date-time",
                         "type": "string",
@@ -2916,6 +3489,11 @@
                     "displayHint": {
                         "type": "string",
                         "description": "The URL with everything secret left out."
+                    },
+                    "channel": {
+                        "type": "string",
+                        "example": "ops-alerts",
+                        "description": "Slack destinations set up with an app token only: the channel it posts to, as stored (a lower-case name without `#`, or a channel ID). The token is never returned."
                     },
                     "brokenAt": {
                         "format": "date-time",
@@ -2998,6 +3576,33 @@
                     "purpose"
                 ]
             },
+            "DnsRecordsSummaryDto": {
+                "type": "object",
+                "properties": {
+                    "ok": {
+                        "type": "integer"
+                    },
+                    "missing": {
+                        "type": "integer"
+                    },
+                    "conflict": {
+                        "type": "integer"
+                    },
+                    "unknown": {
+                        "type": "integer"
+                    },
+                    "total": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "ok",
+                    "missing",
+                    "conflict",
+                    "unknown",
+                    "total"
+                ]
+            },
             "DomainDnsRecordsDto": {
                 "type": "object",
                 "properties": {
@@ -3014,10 +3619,14 @@
                         "type": "string"
                     },
                     "records": {
+                        "description": "Every record the domain needs, each checked against live DNS.",
                         "type": "array",
                         "items": {
-                            "$ref": "#/components/schemas/DnsRecordDto"
+                            "$ref": "#/components/schemas/CheckedDnsRecordDto"
                         }
+                    },
+                    "summary": {
+                        "$ref": "#/components/schemas/DnsRecordsSummaryDto"
                     },
                     "spfVerified": {
                         "type": "boolean"
@@ -3027,15 +3636,21 @@
                     },
                     "dmarcVerified": {
                         "type": "boolean"
+                    },
+                    "ownershipVerified": {
+                        "type": "boolean",
+                        "description": "Whether the ownership TXT record at `_pulsenote.<domain>` has been found. Checked once: after that it stays true."
                     }
                 },
                 "required": [
                     "domain",
                     "status",
                     "records",
+                    "summary",
                     "spfVerified",
                     "dkimVerified",
-                    "dmarcVerified"
+                    "dmarcVerified",
+                    "ownershipVerified"
                 ]
             },
             "DomainDto": {
@@ -3144,6 +3759,44 @@
                     "filename",
                     "content"
                 ]
+            },
+            "ErrorResponse": {
+                "type": "object",
+                "description": "The body of every error response. `message` is a list when the request body failed validation (one entry per problem), a sentence otherwise.",
+                "required": [
+                    "statusCode",
+                    "message"
+                ],
+                "properties": {
+                    "statusCode": {
+                        "type": "integer",
+                        "example": 404,
+                        "description": "The HTTP status, repeated."
+                    },
+                    "message": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "example": "Domain not found"
+                            },
+                            {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "example": [
+                                    "to must be an email"
+                                ]
+                            }
+                        ],
+                        "description": "What went wrong, in words you can show or log."
+                    },
+                    "error": {
+                        "type": "string",
+                        "example": "Not Found",
+                        "description": "The HTTP reason phrase. Absent on a few responses, such as 429 from the rate limiter."
+                    }
+                }
             },
             "EscalationPolicyDto": {
                 "type": "object",
@@ -4479,6 +5132,12 @@
                     "isActive": {
                         "type": "boolean"
                     },
+                    "metadata": {
+                        "type": "object",
+                        "additionalProperties": true,
+                        "nullable": true,
+                        "description": "Arbitrary template metadata, as given on create or update."
+                    },
                     "createdAt": {
                         "type": "string",
                         "format": "date-time"
@@ -4565,7 +5224,7 @@
                     },
                     "isDefault": {
                         "type": "boolean",
-                        "description": "Make this the domain used when a send omits `from`."
+                        "description": "`true` makes this the domain used when a send omits `from`, and clears the flag on every other domain of the account (there is at most one default). The default applies only while the domain is verified. `false` clears the flag on this domain only: no other domain is promoted, and until one is made default again a send without `from` uses one of the verified domains, with no guaranteed choice. Omitted leaves the flag as it is."
                     }
                 }
             },
@@ -4698,7 +5357,7 @@
                     "slug": {
                         "type": "string",
                         "maxLength": 255,
-                        "description": "URL-safe identifier, unique per tenant + locale."
+                        "description": "URL-safe identifier, unique per tenant + locale. On create, when omitted or empty, it is derived from the name (\"Order Confirmed\" \u2192 \"order-confirmed\"). On update, omitted or empty keeps the current slug."
                     },
                     "subject": {
                         "type": "string",
@@ -4722,7 +5381,6 @@
                 },
                 "required": [
                     "name",
-                    "slug",
                     "body"
                 ]
             }
